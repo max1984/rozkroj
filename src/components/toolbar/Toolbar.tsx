@@ -139,7 +139,7 @@ export function Toolbar() {
           value={nameDraft}
           onChange={e => setNameDraft(e.target.value)}
           onBlur={commitName}
-          onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+          onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur(); }}
           title={t.renameProjectTitle}
           aria-label={t.projectNameLabel}
         />

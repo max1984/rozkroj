@@ -141,7 +141,7 @@ function offcutFits(o: OffcutItem, inst: PieceInstance, kerf: number): boolean {
  * piece that only came up later — and it was gone forever by then.
  */
 function makeBinSupplier(material: MaterialStock, offcuts: OffcutItem[], settings: CuttingSettings) {
-  const available = [...offcuts].sort((a, b) => a.width * a.height - b.width * b.height);
+  const available = offcuts.toSorted((a, b) => a.width * a.height - b.width * b.height);
   return (inst: PieceInstance): Bin => {
     const idx = available.findIndex(o => offcutFits(o, inst, settings.sawKerf));
     if (idx !== -1) {
