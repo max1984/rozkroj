@@ -111,6 +111,31 @@ describe('runOptimizer', () => {
     expect(result.materialUsage).toEqual([{ materialId: mat.id, sheetCount: 3, cost: 300 }]);
   });
 
+  it.each(['maxrects', 'easycut'] as const)(
+    'reuses leftover space on an earlier open sheet instead of always opening a new one (%s)',
+    algorithm => {
+      // Two 700x300 pieces each leave exactly a 300x300 gap on a 1000x300 sheet (one piece per
+      // sheet, since a second 700-wide piece can't share a sheet with the first). The two
+      // 300x300 pieces that come after should each drop into one of those two leftover gaps -
+      // not spill onto a third, mostly-empty sheet just because the sheets that have room were
+      // already closed.
+      const mat = material({ id: 'm1', size: size(1000, 300), pricePerSheet: 100 });
+      const pieces = [
+        piece({ id: 'big', materialId: 'm1', width: 700, height: 300, quantity: 2, rotationAllowed: false }),
+        piece({ id: 'small', materialId: 'm1', width: 300, height: 300, quantity: 2, rotationAllowed: false }),
+      ];
+      const result = runOptimizer(pieces, [mat], [], NO_TRIM_SETTINGS, algorithm);
+
+      expect(result.unplacedPieces).toEqual([]);
+      expect(result.sheets).toHaveLength(2);
+      for (const sheet of result.sheets) {
+        expect(sheet.placedPieces).toHaveLength(2);
+        expect(sheet.wastedArea).toBe(0);
+      }
+      expect(result.materialUsage).toEqual([{ materialId: 'm1', sheetCount: 2, cost: 200 }]);
+    }
+  );
+
   it('uses an offcut before cutting a fresh sheet, and excludes offcuts from cost', () => {
     const mat = material({ id: 'm1', size: size(1000, 1000), pricePerSheet: 100 });
     const offcuts: OffcutItem[] = [{ id: 'o1', materialId: 'm1', width: 500, height: 500, label: 'Scrap' }];

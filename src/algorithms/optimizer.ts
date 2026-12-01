@@ -152,6 +152,13 @@ function makeBinSupplier(material: MaterialStock, offcuts: OffcutItem[], setting
   };
 }
 
+interface OpenBin {
+  bin: Bin;
+  freeRects: FreeRect[];
+  placed: PlacedPiece[];
+  sheetIndex: number;
+}
+
 function packMaterial(
   pieces: PieceDefinition[],
   material: MaterialStock,
@@ -170,70 +177,72 @@ function packMaterial(
 
   const nextBin = makeBinSupplier(material, offcuts, settings);
 
-  let bin = nextBin(instances[0]);
-  let freeRects: FreeRect[] = initFreeRects(bin.size, bin.trim, settings.sawKerf);
-  let placed: PlacedPiece[] = [];
+  // All sheets opened for this material stay open until the end, instead of being closed off
+  // as soon as the next piece doesn't fit on them — see tryPlaceOnInstance below.
+  const openBins: OpenBin[] = [];
   let sheetIndex = startSheetIndex;
 
-  // Records the current bin as a sheet, if anything was placed on it.
-  const finalizeBin = () => {
-    if (placed.length > 0) {
-      const ua = usableArea(bin.size, bin.trim);
-      const placedArea = placed.reduce((sum, p) => sum + p.width * p.height, 0);
-      const wasted = ua - placedArea;
-      const freeOffcuts = clipFreeRects(freeRects, bin.size, bin.trim).filter(r => r.width * r.height >= MIN_OFFCUT_AREA);
-      sheets.push({
-        sheetIndex,
-        materialId: material.id,
-        sourceOffcutId: bin.sourceOffcutId,
-        width: bin.size.width,
-        height: bin.size.height,
-        placedPieces: [...placed],
-        freeRects: freeOffcuts,
-        usableArea: ua,
-        wastedArea: Math.max(0, wasted),
-        wastePercent: ua > 0 ? Math.round((Math.max(0, wasted) / ua) * 100) : 0,
-      });
-      sheetIndex++;
-    }
-  };
-
-  // Finalizes the current bin as a sheet (if anything was placed on it) and pulls the next one
-  // sized for `inst` — see makeBinSupplier for why the instance matters for bin selection.
-  const advanceBin = (inst: PieceInstance) => {
-    finalizeBin();
-    bin = nextBin(inst);
-    freeRects = initFreeRects(bin.size, bin.trim, settings.sawKerf);
-    placed = [];
-  };
-
-  const tryPlace = (inst: PieceInstance): boolean => {
+  const tryPlaceOnBin = (inst: PieceInstance, ob: OpenBin): boolean => {
     if (algorithm === 'easycut') {
-      return tryPlaceEasycut(inst, freeRects, placed, settings, sheetIndex);
+      return tryPlaceEasycut(inst, ob.freeRects, ob.placed, settings, ob.sheetIndex);
     }
-    const best = findBestPlacement(freeRects, inst.width, inst.height, inst.rotationAllowed, settings.sawKerf);
+    const best = findBestPlacement(ob.freeRects, inst.width, inst.height, inst.rotationAllowed, settings.sawKerf);
     if (!best) return false;
     const pw = best.rotated ? inst.height : inst.width;
     const ph = best.rotated ? inst.width : inst.height;
-    freeRects = placePiece(freeRects, best.x, best.y, pw + settings.sawKerf, ph + settings.sawKerf);
-    placed.push({ definitionId: inst.definitionId, instanceIndex: inst.instanceIndex, x: best.x, y: best.y, width: pw, height: ph, rotated: best.rotated, sheetIndex });
+    ob.freeRects = placePiece(ob.freeRects, best.x, best.y, pw + settings.sawKerf, ph + settings.sawKerf);
+    ob.placed.push({ definitionId: inst.definitionId, instanceIndex: inst.instanceIndex, x: best.x, y: best.y, width: pw, height: ph, rotated: best.rotated, sheetIndex: ob.sheetIndex });
     return true;
   };
 
   for (const inst of instances) {
-    // A bin too small for this instance is skipped (without being recorded as a used sheet)
-    // until either it fits, or we reach an empty fresh full sheet — which means it never will.
-    while (!tryPlace(inst)) {
-      const binWasEmptyFreshSheet = placed.length === 0 && !bin.sourceOffcutId;
-      if (binWasEmptyFreshSheet) {
+    // First-fit: try every already-open sheet (in the order they were opened) before cutting
+    // or pulling a new one, so leftover space on earlier sheets gets reused by later, smaller
+    // pieces instead of being abandoned forever (tryPlaceOnBin, above).
+    const placedOnOpenBin = openBins.some(ob => tryPlaceOnBin(inst, ob));
+    if (placedOnOpenBin) continue;
+
+    // None of the open sheets fit it — pull a new bin sized for this instance (see
+    // makeBinSupplier for why the instance matters for bin selection). An offcut bin is
+    // pre-checked to fit by makeBinSupplier, so a failure here means the instance is simply
+    // too large for the whole material and will never fit, however many bins we try.
+    let opened: OpenBin | null = null;
+    for (;;) {
+      const bin = nextBin(inst);
+      const ob: OpenBin = { bin, freeRects: initFreeRects(bin.size, bin.trim, settings.sawKerf), placed: [], sheetIndex: sheetIndex };
+      if (tryPlaceOnBin(inst, ob)) {
+        sheetIndex++;
+        opened = ob;
+        break;
+      }
+      if (!bin.sourceOffcutId) {
         unplaced.push({ definitionId: inst.definitionId, instanceIndex: inst.instanceIndex });
         break;
       }
-      advanceBin(inst);
     }
+    if (opened) openBins.push(opened);
   }
 
-  finalizeBin();
+  // Every openBins entry was pushed only right after a successful placement (see above), so
+  // ob.placed is never empty here.
+  for (const ob of openBins) {
+    const ua = usableArea(ob.bin.size, ob.bin.trim);
+    const placedArea = ob.placed.reduce((sum, p) => sum + p.width * p.height, 0);
+    const wasted = ua - placedArea;
+    const freeOffcuts = clipFreeRects(ob.freeRects, ob.bin.size, ob.bin.trim).filter(r => r.width * r.height >= MIN_OFFCUT_AREA);
+    sheets.push({
+      sheetIndex: ob.sheetIndex,
+      materialId: material.id,
+      sourceOffcutId: ob.bin.sourceOffcutId,
+      width: ob.bin.size.width,
+      height: ob.bin.size.height,
+      placedPieces: [...ob.placed],
+      freeRects: freeOffcuts,
+      usableArea: ua,
+      wastedArea: Math.max(0, wasted),
+      wastePercent: ua > 0 ? Math.round((Math.max(0, wasted) / ua) * 100) : 0,
+    });
+  }
 
   return { sheets, unplaced, nextIndex: sheetIndex };
 }
