@@ -112,6 +112,7 @@ export interface Translations {
   saveOffcuts: string;
   saveOffcutsTitle: string;
   noSavedOffcuts: string;
+  saveAsOffcut: (size: string) => string;
   removeOffcutTitle: string;
 
   // LayoutViewer

@@ -121,6 +121,7 @@ export const pl: Translations = {
   // OffcutStock
   offcutStockHeading: 'Magazyn odpadów',
   saveOffcuts: 'Zapisz odpady',
+  saveAsOffcut: (size) => `Zapisz jako odpad: ${size}`,
   saveOffcutsTitle: 'Zapisz wszystkie bieżące odpady jako zapas',
   noSavedOffcuts: 'Brak zapisanych odpadów. Po optymalizacji kliknij „Zapisz odpady", aby ponownie wykorzystać resztki — zapisane odpady są zużywane przed cięciem nowego arkusza.',
   removeOffcutTitle: 'Usuń odpad',

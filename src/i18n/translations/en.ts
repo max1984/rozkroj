@@ -109,6 +109,7 @@ export const en: Translations = {
   // OffcutStock
   offcutStockHeading: 'Offcut Stock',
   saveOffcuts: 'Save offcuts',
+  saveAsOffcut: (size) => `Save as offcut: ${size}`,
   saveOffcutsTitle: 'Save all current offcuts as stock',
   noSavedOffcuts: 'No saved offcuts. After optimizing, click "Save offcuts" to reuse leftover pieces — saved offcuts are used up before cutting a fresh sheet.',
   removeOffcutTitle: 'Remove offcut',

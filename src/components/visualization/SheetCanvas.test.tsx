@@ -33,7 +33,7 @@ vi.mock('react-konva', () => ({
   // waste-overlay/piece-fill Rects (no onClick) stay rendered as nothing, as before.
   Rect: ({ onClick }: { onClick?: () => void }) =>
     onClick ? <div data-testid="sheet-background" onClick={onClick} /> : null,
-  Text: () => null,
+  Text: ({ text }: { text?: string }) => (text ? <span>{text}</span> : null),
   Line: () => null,
 }));
 
@@ -48,6 +48,9 @@ vi.mock('../../store', async () => {
     selectedPieceId: string | null;
     hoveredPieceId: string | null;
     darkMode: boolean;
+    unit: 'mm' | 'inch';
+    language: 'en' | 'pl';
+    addOffcut: (materialId: string, w: number, h: number) => void;
     setSelectedPieceId: (id: string | null) => void;
     setHoveredPieceId: (id: string | null) => void;
   }>((set) => ({
@@ -55,6 +58,9 @@ vi.mock('../../store', async () => {
     selectedPieceId: null,
     hoveredPieceId: null,
     darkMode: false,
+    unit: 'mm',
+    language: 'en',
+    addOffcut: () => {},
     setSelectedPieceId: (id) => set({ selectedPieceId: id }),
     setHoveredPieceId: (id) => set({ hoveredPieceId: id }),
   }));
@@ -135,5 +141,50 @@ describe('SheetCanvas', () => {
 
     fireEvent.click(screen.getByTestId('sheet-background'));
     expect(useStore.getState().selectedPieceId).toBeNull();
+  });
+
+  describe('saving a free area as an offcut', () => {
+    const sheetWithFree = (): SheetLayout => ({
+      ...sheetWith([]),
+      freeRects: [{ x: 600, y: 0, width: 812.6, height: 400.9 }],
+    });
+
+    it('shows the size on hover and saves it rounded down to whole mm after confirming', () => {
+      const addOffcut = vi.fn();
+      useStore.setState({ addOffcut });
+      const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+      const sheet = sheetWithFree();
+      render(<SheetCanvas sheet={sheet} sheetWidth={sheet.width} sheetHeight={sheet.height} />);
+
+      fireEvent.mouseEnter(screen.getByTestId('offcut-0'));
+      const label = screen.getByText(/Save as offcut:/).textContent!;
+      expect(label).toContain('812');
+      expect(label).toContain('400');
+
+      fireEvent.click(screen.getByTestId('offcut-0'));
+      expect(confirmSpy).toHaveBeenCalledWith(`${label}?`);
+      expect(addOffcut).toHaveBeenCalledWith('m1', 812, 400);
+      confirmSpy.mockRestore();
+    });
+
+    it('does not save when the confirmation is cancelled', () => {
+      const addOffcut = vi.fn();
+      useStore.setState({ addOffcut });
+      const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+      const sheet = sheetWithFree();
+      render(<SheetCanvas sheet={sheet} sheetWidth={sheet.width} sheetHeight={sheet.height} />);
+
+      fireEvent.click(screen.getByTestId('offcut-0'));
+      expect(addOffcut).not.toHaveBeenCalled();
+      confirmSpy.mockRestore();
+    });
+
+    it('hides the label again when the pointer leaves', () => {
+      const sheet = sheetWithFree();
+      render(<SheetCanvas sheet={sheet} sheetWidth={sheet.width} sheetHeight={sheet.height} />);
+      fireEvent.mouseEnter(screen.getByTestId('offcut-0'));
+      fireEvent.mouseLeave(screen.getByTestId('offcut-0'));
+      expect(screen.queryByText(/Save as offcut:/)).toBeNull();
+    });
   });
 });

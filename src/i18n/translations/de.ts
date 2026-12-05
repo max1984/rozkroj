@@ -109,6 +109,7 @@ export const de: Translations = {
   // OffcutStock
   offcutStockHeading: 'Reststücklager',
   saveOffcuts: 'Reststücke speichern',
+  saveAsOffcut: (size) => `Als Reststück speichern: ${size}`,
   saveOffcutsTitle: 'Alle aktuellen Reststücke als Lagerbestand speichern',
   noSavedOffcuts: 'Keine gespeicherten Reststücke. Klicken Sie nach der Optimierung auf „Reststücke speichern", um Restteile wiederzuverwenden — gespeicherte Reststücke werden vor dem Zuschnitt einer neuen Platte verwendet.',
   removeOffcutTitle: 'Reststück entfernen',

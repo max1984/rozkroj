@@ -1,7 +1,10 @@
-import { memo } from 'react';
+import { memo, useState } from 'react';
+import type { KonvaEventObject } from 'konva/lib/Node';
 import { Stage, Layer, Rect, Text, Line, Group } from 'react-konva';
 import { useStore } from '../../store';
-import type { PieceDefinition, PlacedPiece, SheetLayout } from '../../types';
+import type { FreeRect, PieceDefinition, PlacedPiece, SheetLayout } from '../../types';
+import { useUnitDisplay } from '../../hooks/useUnitDisplay';
+import { useTranslation } from '../../hooks/useTranslation';
 import { mapEdgeBandingForRotation } from '../../utils/edgeBanding';
 import { gridIntervalMm } from '../../utils/canvasGrid';
 
@@ -26,7 +29,11 @@ export function SheetCanvas({ sheet, sheetWidth, sheetHeight }: Props) {
   const setSelectedPieceId = useStore(s => s.setSelectedPieceId);
   const setHoveredPieceId = useStore(s => s.setHoveredPieceId);
   const darkMode = useStore(s => s.darkMode);
+  const addOffcut = useStore(s => s.addOffcut);
   const c = darkMode ? PALETTE.dark : PALETTE.light;
+  const { format } = useUnitDisplay();
+  const { t } = useTranslation();
+  const [hoveredFree, setHoveredFree] = useState<number | null>(null);
 
   const scale = Math.min(CANVAS_MAX_W / sheetWidth, CANVAS_MAX_H / sheetHeight);
   const canvasW = Math.round(sheetWidth * scale);
@@ -55,18 +62,24 @@ export function SheetCanvas({ sheet, sheetWidth, sheetHeight }: Props) {
             <Line key={`gy-${mm}`} points={[0, mm * scale, canvasW, mm * scale]} stroke={c.grid} strokeWidth={1} />
           ))}
 
-          {/* Waste areas (free rects) */}
+          {/* Waste areas (free rects) — click one to save it to offcut stock */}
           {sheet.freeRects.map((fr, i) => (
-            <Rect
+            <FreeRectShape
               key={`fr-${i}`}
-              x={fr.x * scale}
-              y={fr.y * scale}
-              width={fr.width * scale}
-              height={fr.height * scale}
+              index={i}
+              fr={fr}
+              scale={scale}
+              hovered={hoveredFree === i}
+              label={t.saveAsOffcut(`${format(Math.floor(fr.width))} × ${format(Math.floor(fr.height))}`)}
               fill={c.waste}
-              stroke={c.wasteStroke}
-              strokeWidth={0.5}
-              dash={[4, 4]}
+              stroke={hoveredFree === i ? c.highlight : c.wasteStroke}
+              textColor={c.ruler}
+              onHover={setHoveredFree}
+              onSave={(label) => {
+                if (!window.confirm(`${label}?`)) return;
+                addOffcut(sheet.materialId, Math.floor(fr.width), Math.floor(fr.height));
+                setHoveredFree(null);
+              }}
             />
           ))}
 
@@ -95,6 +108,35 @@ export function SheetCanvas({ sheet, sheetWidth, sheetHeight }: Props) {
         </Layer>
       </Stage>
     </div>
+  );
+}
+
+function setCursor(e: KonvaEventObject<MouseEvent>, cursor: string) {
+  const container = e.target.getStage?.()?.container();
+  if (container) container.style.cursor = cursor;
+}
+
+function FreeRectShape({ index, fr, scale, hovered, label, fill, stroke, textColor, onHover, onSave }: {
+  index: number; fr: FreeRect; scale: number; hovered: boolean; label: string;
+  fill: string; stroke: string; textColor: string;
+  onHover: (i: number | null) => void; onSave: (label: string) => void;
+}) {
+  const w = fr.width * scale;
+  const h = fr.height * scale;
+  return (
+    <Group
+      name={`offcut-${index}`}
+      onClick={() => onSave(label)}
+      onMouseEnter={(e: KonvaEventObject<MouseEvent>) => { onHover(index); setCursor(e, 'pointer'); }}
+      onMouseLeave={(e: KonvaEventObject<MouseEvent>) => { onHover(null); setCursor(e, 'default'); }}
+    >
+      <Rect x={fr.x * scale} y={fr.y * scale} width={w} height={h} fill={fill} stroke={stroke}
+        strokeWidth={hovered ? 1.5 : 0.5} dash={[4, 4]} />
+      {hovered && w > 60 && h > 14 && (
+        <Text x={fr.x * scale + 3} y={fr.y * scale + h / 2 - 5} width={w - 6} text={label}
+          fontSize={10} fontFamily="IBM Plex Mono, monospace" fill={textColor} align="center" ellipsis />
+      )}
+    </Group>
   );
 }
 
