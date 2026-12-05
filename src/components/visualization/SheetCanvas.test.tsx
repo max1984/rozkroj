@@ -187,4 +187,17 @@ describe('SheetCanvas', () => {
       expect(screen.queryByText(/Save as offcut:/)).toBeNull();
     });
   });
+
+  it('labels a placed piece with its size, and marks a rotated one with ↻', () => {
+    const p1 = piece('p1', '#4e79a7');
+    useStore.setState({ pieces: [p1] });
+    const base = sheetWith([p1]);
+    const sheet: SheetLayout = {
+      ...base,
+      placedPieces: [{ ...base.placedPieces[0], width: 720, height: 400, rotated: true }],
+    };
+    render(<SheetCanvas sheet={sheet} sheetWidth={sheet.width} sheetHeight={sheet.height} />);
+    expect(screen.getByText('↻ p1')).toBeTruthy();
+    expect(screen.getByText('720 × 400')).toBeTruthy();
+  });
 });

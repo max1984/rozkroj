@@ -7,6 +7,7 @@ import { useUnitDisplay } from '../../hooks/useUnitDisplay';
 import { useTranslation } from '../../hooks/useTranslation';
 import { mapEdgeBandingForRotation } from '../../utils/edgeBanding';
 import { gridIntervalMm } from '../../utils/canvasGrid';
+import { effectiveGrain, pieceDimsLabel } from '../../utils/pieceLabels';
 
 interface Props {
   sheet: SheetLayout;
@@ -33,7 +34,7 @@ export function SheetCanvas({ sheet, sheetWidth, sheetHeight, zoom = 1 }: Props)
   const darkMode = useStore(s => s.darkMode);
   const addOffcut = useStore(s => s.addOffcut);
   const c = darkMode ? PALETTE.dark : PALETTE.light;
-  const { format } = useUnitDisplay();
+  const { format, unit } = useUnitDisplay();
   const { t } = useTranslation();
   const [hoveredFree, setHoveredFree] = useState<number | null>(null);
 
@@ -99,6 +100,7 @@ export function SheetCanvas({ sheet, sheetWidth, sheetHeight, zoom = 1 }: Props)
                 isHovered={hoveredPieceId === pp.definitionId}
                 highlightColor={c.highlight}
                 bandingColor={c.banding}
+                unit={unit}
                 onSelect={setSelectedPieceId}
                 onHover={setHoveredPieceId}
               />
@@ -162,18 +164,23 @@ interface PlacedPieceShapeProps {
   isHovered: boolean;
   highlightColor: string;
   bandingColor: string;
+  unit: 'mm' | 'inch';
   onSelect: (id: string | null) => void;
   onHover: (id: string | null) => void;
 }
 
 const PlacedPieceShape = memo(function PlacedPieceShape({
-  pp, def, scale, isSelected, isHovered, highlightColor, bandingColor, onSelect, onHover,
+  pp, def, scale, isSelected, isHovered, highlightColor, bandingColor, unit, onSelect, onHover,
 }: PlacedPieceShapeProps) {
   const highlight = isSelected || isHovered;
   const x = pp.x * scale;
   const y = pp.y * scale;
   const w = pp.width * scale;
   const h = pp.height * scale;
+  const fontSize = Math.min(11, w / 5, h / 2);
+  const twoLines = w > 40 && h > 30;
+  const name = pp.rotated ? `↻ ${def.name}` : def.name;
+  const grain = effectiveGrain(def.grain, pp.rotated);
 
   return (
     <Group
@@ -192,15 +199,29 @@ const PlacedPieceShape = memo(function PlacedPieceShape({
         strokeWidth={highlight ? 2 : 1}
         cornerRadius={2}
       />
+      {grain !== 'none' && <GrainLines grain={grain} x={x} y={y} w={w} h={h} />}
       {w > 30 && h > 16 && (
         <Text
           x={x + 3}
-          y={y + h / 2 - 6}
+          y={twoLines ? y + h / 2 - fontSize - 1 : y + h / 2 - 6}
           width={w - 6}
-          text={def.name}
-          fontSize={Math.min(11, w / 5, h / 2)}
+          text={name}
+          fontSize={fontSize}
           fontFamily="IBM Plex Mono, monospace"
           fill="white"
+          ellipsis
+        />
+      )}
+      {twoLines && (
+        <Text
+          x={x + 3}
+          y={y + h / 2 + 1}
+          width={w - 6}
+          text={pieceDimsLabel(pp.width, pp.height, unit)}
+          fontSize={Math.min(10, fontSize)}
+          fontFamily="IBM Plex Mono, monospace"
+          fill="white"
+          opacity={0.85}
           ellipsis
         />
       )}
@@ -208,6 +229,17 @@ const PlacedPieceShape = memo(function PlacedPieceShape({
     </Group>
   );
 });
+
+function GrainLines({ grain, x, y, w, h }: { grain: 'horizontal' | 'vertical'; x: number; y: number; w: number; h: number }) {
+  const fractions = [0.2, 0.8];
+  return (
+    <>
+      {fractions.map(f => grain === 'horizontal'
+        ? <Line key={f} points={[x + 2, y + h * f, x + w - 2, y + h * f]} stroke="white" strokeWidth={1} opacity={0.35} listening={false} />
+        : <Line key={f} points={[x + w * f, y + 2, x + w * f, y + h - 2]} stroke="white" strokeWidth={1} opacity={0.35} listening={false} />)}
+    </>
+  );
+}
 
 function EdgeBandingOverlay({ banding, x, y, w, h, color }: { banding: { top: boolean; right: boolean; bottom: boolean; left: boolean }; x: number; y: number; w: number; h: number; color: string }) {
   return (
