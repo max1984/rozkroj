@@ -132,6 +132,9 @@ export const pl: Translations = {
   sheetCounter: (idx, total) => `Arkusz ${idx} / ${total}`,
   prevSheetTitle: 'Poprzedni arkusz',
   nextSheetTitle: 'Następny arkusz',
+  zoomIn: 'Powiększ',
+  zoomOut: 'Pomniejsz',
+  zoomFit: 'Dopasuj',
   offcutBadge: 'odpad',
   wastePercentOnSheet: (pct) => `${pct}% odpadu na tym arkuszu`,
   unplacedWarning: (count) =>

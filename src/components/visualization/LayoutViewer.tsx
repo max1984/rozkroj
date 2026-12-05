@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from 'lucide-react';
 import { useStore } from '../../store';
 import { SheetCanvas } from './SheetCanvas';
 import { useTranslation } from '../../hooks/useTranslation';
+
+const ZOOM_LEVELS = [1, 1.5, 2, 3] as const;
 
 export function LayoutViewer() {
   const { t } = useTranslation();
@@ -11,6 +13,8 @@ export function LayoutViewer() {
   const pieces = useStore(s => s.pieces);
   const projectId = useStore(s => s.projectId);
   const [sheetIdx, setSheetIdx] = useState(0);
+  const [zoomIdx, setZoomIdx] = useState(0);
+  const zoom = ZOOM_LEVELS[zoomIdx];
 
   // sheetIdx is local view state, not reset by the store on its own. The
   // clamp below (against the CURRENT layout.sheets.length) already handles
@@ -29,6 +33,7 @@ export function LayoutViewer() {
   if (projectId !== prevProjectId) {
     setPrevProjectId(projectId);
     setSheetIdx(0);
+    setZoomIdx(0);
   }
 
   if (!layout || layout.sheets.length === 0) {
@@ -80,6 +85,35 @@ export function LayoutViewer() {
           </button>
         </div>
 
+        <div className="flex items-center gap-1" role="group" aria-label={t.zoomFit}>
+          <button
+            disabled={zoomIdx === 0}
+            onClick={() => setZoomIdx(zoomIdx - 1)}
+            className="icon-btn !p-1"
+            title={t.zoomOut}
+            aria-label={t.zoomOut}
+          >
+            <ZoomOut size={16} />
+          </button>
+          <button
+            disabled={zoomIdx === 0}
+            onClick={() => setZoomIdx(0)}
+            className="text-xs font-mono tabular-nums px-1.5 py-0.5 rounded hover:bg-accent-soft disabled:hover:bg-transparent min-w-[3.5rem]"
+            title={t.zoomFit}
+          >
+            {zoomIdx === 0 ? t.zoomFit : `${Math.round(zoom * 100)}%`}
+          </button>
+          <button
+            disabled={zoomIdx === ZOOM_LEVELS.length - 1}
+            onClick={() => setZoomIdx(zoomIdx + 1)}
+            className="icon-btn !p-1"
+            title={t.zoomIn}
+            aria-label={t.zoomIn}
+          >
+            <ZoomIn size={16} />
+          </button>
+        </div>
+
         <span className={`text-sm font-medium font-mono tabular-nums ${sheet.wastePercent > 30 ? 'text-danger' : sheet.wastePercent > 15 ? 'text-warn' : 'text-good'}`}>
           {t.wastePercentOnSheet(sheet.wastePercent)}
         </span>
@@ -89,6 +123,7 @@ export function LayoutViewer() {
         sheet={sheet}
         sheetWidth={sheet.width}
         sheetHeight={sheet.height}
+        zoom={zoom}
       />
 
       {layout.unplacedPieces.length > 0 && (

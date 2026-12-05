@@ -21,8 +21,8 @@ vi.mock('../../store', () => ({
 // jsdom doesn't provide — stub it out to isolate LayoutViewer's own logic
 // (sheet navigation, waste display, unplaced-pieces banner).
 vi.mock('./SheetCanvas', () => ({
-  SheetCanvas: ({ sheetWidth, sheetHeight }: { sheetWidth: number; sheetHeight: number }) => (
-    <div data-testid="sheet-canvas">{sheetWidth}x{sheetHeight}</div>
+  SheetCanvas: ({ sheetWidth, sheetHeight, zoom }: { sheetWidth: number; sheetHeight: number; zoom?: number }) => (
+    <div data-testid="sheet-canvas" data-zoom={zoom}>{sheetWidth}x{sheetHeight}</div>
   ),
 }));
 
@@ -141,5 +141,44 @@ describe('LayoutViewer', () => {
     render(<LayoutViewer />);
     expect(screen.getByLabelText('Previous sheet')).toBeTruthy();
     expect(screen.getByLabelText('Next sheet')).toBeTruthy();
+  });
+
+  describe('zoom', () => {
+    const zoomOf = () => screen.getByTestId('sheet-canvas').getAttribute('data-zoom');
+
+    it('starts at fit, steps through the levels and back, and Fit resets', () => {
+      layout = { sheets: [sheet()], unplacedPieces: [], totalWastePercent: 10, materialUsage: [], totalCost: 0, computedAt: 0 };
+      pieces = [];
+      render(<LayoutViewer />);
+      const zoomIn = screen.getByLabelText('Zoom in') as HTMLButtonElement;
+      const zoomOut = screen.getByLabelText('Zoom out') as HTMLButtonElement;
+
+      expect(zoomOf()).toBe('1');
+      expect(zoomOut.disabled).toBe(true);
+
+      fireEvent.click(zoomIn);
+      expect(zoomOf()).toBe('1.5');
+      expect(screen.getByText('150%')).toBeTruthy();
+      fireEvent.click(zoomIn);
+      fireEvent.click(zoomIn);
+      expect(zoomOf()).toBe('3');
+      expect(zoomIn.disabled).toBe(true);
+
+      fireEvent.click(zoomOut);
+      expect(zoomOf()).toBe('2');
+      fireEvent.click(screen.getByText('200%'));
+      expect(zoomOf()).toBe('1');
+      expect(screen.getByText('Fit')).toBeTruthy();
+    });
+
+    it('resets to fit when switching to a different project', () => {
+      layout = { sheets: [sheet()], unplacedPieces: [], totalWastePercent: 10, materialUsage: [], totalCost: 0, computedAt: 0 };
+      const { rerender } = render(<LayoutViewer />);
+      fireEvent.click(screen.getByLabelText('Zoom in'));
+      expect(zoomOf()).toBe('1.5');
+      projectId = 'p2';
+      rerender(<LayoutViewer />);
+      expect(zoomOf()).toBe('1');
+    });
   });
 });

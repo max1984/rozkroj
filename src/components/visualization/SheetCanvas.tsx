@@ -12,6 +12,8 @@ interface Props {
   sheet: SheetLayout;
   sheetWidth: number;
   sheetHeight: number;
+  /** Multiplier on top of the fit-to-box scale; the wrapper scrolls to pan when > 1. */
+  zoom?: number;
 }
 
 const CANVAS_MAX_W = 700;
@@ -22,7 +24,7 @@ const PALETTE = {
   dark: { sheetBg: '#1a2224', grid: '#263032', waste: 'rgba(239,107,92,0.1)', wasteStroke: 'rgba(239,107,92,0.32)', ruler: '#8ea3a5', highlight: '#ff7c3e', banding: '#ff7c3e' },
 };
 
-export function SheetCanvas({ sheet, sheetWidth, sheetHeight }: Props) {
+export function SheetCanvas({ sheet, sheetWidth, sheetHeight, zoom = 1 }: Props) {
   const pieces = useStore(s => s.pieces);
   const selectedPieceId = useStore(s => s.selectedPieceId);
   const hoveredPieceId = useStore(s => s.hoveredPieceId);
@@ -35,7 +37,7 @@ export function SheetCanvas({ sheet, sheetWidth, sheetHeight }: Props) {
   const { t } = useTranslation();
   const [hoveredFree, setHoveredFree] = useState<number | null>(null);
 
-  const scale = Math.min(CANVAS_MAX_W / sheetWidth, CANVAS_MAX_H / sheetHeight);
+  const scale = Math.min(CANVAS_MAX_W / sheetWidth, CANVAS_MAX_H / sheetHeight) * zoom;
   const canvasW = Math.round(sheetWidth * scale);
   const canvasH = Math.round(sheetHeight * scale);
 

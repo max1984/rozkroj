@@ -121,6 +121,9 @@ export interface Translations {
   sheetCounter: (idx: number, total: number) => string;
   prevSheetTitle: string;
   nextSheetTitle: string;
+  zoomIn: string;
+  zoomOut: string;
+  zoomFit: string;
   offcutBadge: string;
   wastePercentOnSheet: (pct: number) => string;
   unplacedWarning: (count: number) => string;
