@@ -330,7 +330,7 @@ export function migrateProject(raw: LegacyProject & Project): Project {
   // already warns about elsewhere once the project reloads into
   // UnitToggle/AlgorithmPicker.
   const unit = project.unit === 'inch' ? 'inch' : 'mm';
-  const algorithm = project.algorithm === 'easycut' ? 'easycut' : 'maxrects';
+  const algorithm = project.algorithm === 'easycut' || project.algorithm === 'guillotine' ? project.algorithm : 'maxrects';
 
   return { ...project, materials, pieces, offcutStock, settings, unit, algorithm };
 }

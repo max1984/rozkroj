@@ -571,7 +571,7 @@ describe('migrateProject', () => {
         materials: [currentMaterial()],
         pieces: [legacyPiece({ materialId: 'm1' })],
         unit: 'cm',
-        algorithm: 'guillotine',
+        algorithm: 'pinwheel',
       } as unknown as Project;
 
       const result = migrateProject(raw);
@@ -594,6 +594,18 @@ describe('migrateProject', () => {
 
     expect(result.unit).toBe('inch');
     expect(result.algorithm).toBe('easycut');
+  });
+
+  it('keeps an imported project\'s guillotine algorithm', () => {
+    const raw = {
+      settings: {},
+      materials: [currentMaterial()],
+      pieces: [legacyPiece({ materialId: 'm1' })],
+      unit: 'mm',
+      algorithm: 'guillotine',
+    } as unknown as Project;
+
+    expect(migrateProject(raw).algorithm).toBe('guillotine');
   });
 
   it(

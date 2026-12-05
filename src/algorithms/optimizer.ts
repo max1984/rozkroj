@@ -1,5 +1,6 @@
-import type { PieceDefinition, CuttingSettings, MaterialStock, OffcutItem, SheetSize, LayoutResult, SheetLayout, PlacedPiece, FreeRect, MaterialUsage } from '../types';
+import type { CuttingAlgorithm, PieceDefinition, CuttingSettings, MaterialStock, OffcutItem, SheetSize, LayoutResult, SheetLayout, PlacedPiece, FreeRect, MaterialUsage } from '../types';
 import { findBestPlacement, placePiece } from './maxRects';
+import { findGuillotinePlacement, placeGuillotine } from './guillotine';
 import { MIN_OFFCUT_AREA } from '../constants/defaults';
 
 interface PieceInstance {
@@ -62,7 +63,7 @@ export function runOptimizer(
   materials: MaterialStock[],
   offcutStock: OffcutItem[],
   settings: CuttingSettings,
-  algorithm: 'maxrects' | 'easycut'
+  algorithm: CuttingAlgorithm
 ): LayoutResult {
   if (pieces.length === 0 || materials.length === 0) {
     return { sheets: [], unplacedPieces: [], totalWastePercent: 0, materialUsage: [], totalCost: 0, computedAt: Date.now() };
@@ -164,7 +165,7 @@ function packMaterial(
   material: MaterialStock,
   offcuts: OffcutItem[],
   settings: CuttingSettings,
-  algorithm: 'maxrects' | 'easycut',
+  algorithm: CuttingAlgorithm,
   startSheetIndex: number
 ): { sheets: SheetLayout[]; unplaced: { definitionId: string; instanceIndex: number }[]; nextIndex: number } {
   const instances = expandPieces(pieces);
@@ -178,13 +179,22 @@ function packMaterial(
   const nextBin = makeBinSupplier(material, offcuts, settings);
 
   // All sheets opened for this material stay open until the end, instead of being closed off
-  // as soon as the next piece doesn't fit on them — see tryPlaceOnInstance below.
+  // as soon as the next piece doesn't fit on them — see tryPlaceOnBin below.
   const openBins: OpenBin[] = [];
   let sheetIndex = startSheetIndex;
 
   const tryPlaceOnBin = (inst: PieceInstance, ob: OpenBin): boolean => {
     if (algorithm === 'easycut') {
       return tryPlaceEasycut(inst, ob.freeRects, ob.placed, settings, ob.sheetIndex);
+    }
+    if (algorithm === 'guillotine') {
+      const g = findGuillotinePlacement(ob.freeRects, inst.width, inst.height, inst.rotationAllowed, settings.sawKerf);
+      if (!g) return false;
+      const pw = g.rotated ? inst.height : inst.width;
+      const ph = g.rotated ? inst.width : inst.height;
+      ob.freeRects = placeGuillotine(ob.freeRects, g.rectIndex, pw + settings.sawKerf, ph + settings.sawKerf);
+      ob.placed.push({ definitionId: inst.definitionId, instanceIndex: inst.instanceIndex, x: g.x, y: g.y, width: pw, height: ph, rotated: g.rotated, sheetIndex: ob.sheetIndex });
+      return true;
     }
     const best = findBestPlacement(ob.freeRects, inst.width, inst.height, inst.rotationAllowed, settings.sawKerf);
     if (!best) return false;

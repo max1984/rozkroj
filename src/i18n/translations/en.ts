@@ -63,6 +63,8 @@ export const en: Translations = {
   optimalDesc: 'Best material usage',
   easyCutLabel: 'Easy Cut',
   easyCutDesc: 'Sequential saw cuts',
+  guillotineLabel: 'Guillotine',
+  guillotineDesc: 'Through-cuts only (panel saw)',
 
   // PieceList
   piecesHeading: 'Pieces',

@@ -74,6 +74,8 @@ export const pl: Translations = {
   optimalDesc: 'Najlepsze wykorzystanie materiału',
   easyCutLabel: 'Proste cięcie',
   easyCutDesc: 'Sekwencyjne cięcia piłą',
+  guillotineLabel: 'Gilotynowy',
+  guillotineDesc: 'Tylko cięcia przelotowe (piła formatowa)',
 
   // PieceList
   piecesHeading: 'Elementy',

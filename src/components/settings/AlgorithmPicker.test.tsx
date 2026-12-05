@@ -2,12 +2,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { AlgorithmPicker } from './AlgorithmPicker';
+import type { CuttingAlgorithm } from '../../types';
 
-let algorithm: 'maxrects' | 'easycut' = 'maxrects';
+let algorithm: CuttingAlgorithm = 'maxrects';
 const setAlgorithm = vi.fn();
 
 vi.mock('../../store', () => ({
-  useStore: (selector: (s: { algorithm: 'maxrects' | 'easycut'; setAlgorithm: typeof setAlgorithm }) => unknown) =>
+  useStore: (selector: (s: { algorithm: CuttingAlgorithm; setAlgorithm: typeof setAlgorithm }) => unknown) =>
     selector({ algorithm, setAlgorithm }),
 }));
 
@@ -47,9 +48,15 @@ describe('AlgorithmPicker', () => {
     expect(easyCutBtn.getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('exposes the two buttons as a single labelled group for assistive tech', () => {
+  it('exposes the three buttons as a single labelled group for assistive tech', () => {
     render(<AlgorithmPicker />);
     const group = screen.getByRole('group', { name: 'Cut Mode' });
-    expect(group.querySelectorAll('button')).toHaveLength(2);
+    expect(group.querySelectorAll('button')).toHaveLength(3);
+  });
+
+  it('calls setAlgorithm with "guillotine" when Guillotine is clicked', () => {
+    render(<AlgorithmPicker />);
+    fireEvent.click(screen.getByText('Guillotine'));
+    expect(setAlgorithm).toHaveBeenCalledWith('guillotine');
   });
 });

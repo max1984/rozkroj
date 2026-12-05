@@ -64,6 +64,8 @@ export interface Translations {
   optimalDesc: string;
   easyCutLabel: string;
   easyCutDesc: string;
+  guillotineLabel: string;
+  guillotineDesc: string;
 
   // PieceList
   piecesHeading: string;

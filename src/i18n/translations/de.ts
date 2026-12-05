@@ -63,6 +63,8 @@ export const de: Translations = {
   optimalDesc: 'Beste Materialausnutzung',
   easyCutLabel: 'Einfacher Schnitt',
   easyCutDesc: 'Sequenzielle Sägeschnitte',
+  guillotineLabel: 'Guillotine',
+  guillotineDesc: 'Nur durchgehende Schnitte (Formatkreissäge)',
 
   // PieceList
   piecesHeading: 'Teile',

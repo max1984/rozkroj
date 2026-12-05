@@ -7,7 +7,7 @@ import type { Language } from '../i18n/types';
 import { TRANSLATIONS } from '../i18n';
 import { temporal } from 'zundo';
 import { nanoid } from 'nanoid';
-import type { PieceDefinition, CuttingSettings, MaterialStock, OffcutItem, LayoutResult, Project } from '../types';
+import type { CuttingAlgorithm, PieceDefinition, CuttingSettings, MaterialStock, OffcutItem, LayoutResult, Project } from '../types';
 import { DEFAULT_SHEET_SIZE } from '../constants/sheetSizes';
 import { DEFAULT_SAW_KERF, DEFAULT_FRESH_EDGE_TRIM } from '../constants/defaults';
 import { getPieceColor } from '../utils/colors';
@@ -30,7 +30,7 @@ interface AppState {
 
   // Settings
   unit: 'mm' | 'inch';
-  algorithm: 'maxrects' | 'easycut';
+  algorithm: CuttingAlgorithm;
   settings: CuttingSettings;
 
   // Materials (stock sheets available for this project)
@@ -55,7 +55,7 @@ interface AppState {
   // Actions
   setProjectName: (name: string) => void;
   setUnit: (unit: 'mm' | 'inch') => void;
-  setAlgorithm: (alg: 'maxrects' | 'easycut') => void;
+  setAlgorithm: (alg: CuttingAlgorithm) => void;
   setSettings: (s: Partial<CuttingSettings>) => void;
 
   addMaterial: (m: Omit<MaterialStock, 'id' | 'color'>) => void;

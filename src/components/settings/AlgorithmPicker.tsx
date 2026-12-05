@@ -9,6 +9,7 @@ export function AlgorithmPicker() {
   const options = [
     { value: 'maxrects', label: t.optimalLabel, desc: t.optimalDesc },
     { value: 'easycut', label: t.easyCutLabel, desc: t.easyCutDesc },
+    { value: 'guillotine', label: t.guillotineLabel, desc: t.guillotineDesc },
   ] as const;
 
   return (
@@ -22,13 +23,13 @@ export function AlgorithmPicker() {
           two individually-announced buttons with no indication they're a
           single "Tryb rozkroju" choice, same gap as the other two before
           their own fix. */}
-      <div role="group" aria-labelledby="algorithm-picker-label" className="flex gap-2">
+      <div role="group" aria-labelledby="algorithm-picker-label" className="flex flex-col gap-2">
         {options.map(opt => (
           <button
             key={opt.value}
             onClick={() => setAlgorithm(opt.value)}
             aria-pressed={algorithm === opt.value}
-            className={`flex-1 rounded-md border px-3 py-2 text-left text-sm transition-colors ${algorithm === opt.value ? 'border-accent bg-accent-soft text-ink' : 'border-line hover:border-muted'}`}
+            className={`w-full rounded-md border px-3 py-2 text-left text-sm transition-colors ${algorithm === opt.value ? 'border-accent bg-accent-soft text-ink' : 'border-line hover:border-muted'}`}
           >
             <div className="font-medium">{opt.label}</div>
             <div className="text-xs text-muted">{opt.desc}</div>
