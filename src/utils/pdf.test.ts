@@ -28,10 +28,17 @@ vi.mock('jspdf', () => ({
     rect(_x: number, _y: number, w: number, h: number) { rectCalls.push({ w, h }); }
     line() {}
     addPage() {}
+    addFileToVFS(name: string) { fontFiles.push(name); }
+    addFont(_file: string, name: string, style: string) { fontsAdded.push(`${name}/${style}`); }
+    setFont(name: string) { fontsSet.push(name); }
     save(filename: string) { savedFilename = filename; }
   },
 }));
-vi.mock('jspdf-autotable', () => ({ default: () => {} }));
+vi.mock('jspdf-autotable', () => ({ default: (_doc: unknown, opts: { styles?: { font?: string } }) => { tableFonts.push(opts.styles?.font); } }));
+let fontFiles: string[] = [];
+let fontsAdded: string[] = [];
+let fontsSet: string[] = [];
+let tableFonts: (string | undefined)[] = [];
 
 function emptyLayout(): LayoutResult {
   return { sheets: [], unplacedPieces: [], totalWastePercent: 0, materialUsage: [], totalCost: 0, computedAt: 0 };
@@ -173,5 +180,17 @@ describe('edgesLabel', () => {
 
   it('returns all four letters when fully banded', () => {
     expect(edgesLabel(piece({ top: true, right: true, bottom: true, left: true }))).toBe('TRBL');
+  });
+});
+
+describe('generatePdf — Polish letters', () => {
+  it('embeds a Unicode font and uses it for text and tables', async () => {
+    fontFiles = []; fontsAdded = []; fontsSet = []; tableFonts = [];
+    await generatePdf(emptyLayout(), project({ name: 'Szafka łazienkowa' }), false, 'Projekt');
+    expect(fontFiles).toEqual(['DejaVuSans.ttf', 'DejaVuSans-Bold.ttf']);
+    expect(fontsAdded).toEqual(['DejaVuSans/normal', 'DejaVuSans/bold']);
+    expect(fontsSet[0]).toBe('DejaVuSans');
+    expect(tableFonts.length).toBeGreaterThan(0);
+    expect(tableFonts.every(f => f === 'DejaVuSans')).toBe(true);
   });
 });

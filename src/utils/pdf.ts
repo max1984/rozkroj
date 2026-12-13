@@ -22,6 +22,13 @@ export async function generatePdf(
   defaultName: string
 ): Promise<void> {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  // The built-in PDF fonts have no Polish letters (ą, ł, ż…), so names typed in Polish came out garbled.
+  const { PDF_FONT_NAME, DEJAVU_SANS_REGULAR, DEJAVU_SANS_BOLD } = await import('./pdfFont');
+  doc.addFileToVFS('DejaVuSans.ttf', DEJAVU_SANS_REGULAR);
+  doc.addFont('DejaVuSans.ttf', PDF_FONT_NAME, 'normal');
+  doc.addFileToVFS('DejaVuSans-Bold.ttf', DEJAVU_SANS_BOLD);
+  doc.addFont('DejaVuSans-Bold.ttf', PDF_FONT_NAME, 'bold');
+  doc.setFont(PDF_FONT_NAME, 'normal');
   const pageW = 297;
   const pageH = 210;
   const margin = 10;
@@ -75,7 +82,7 @@ export async function generatePdf(
     startY: margin + 18,
     head: [head],
     body: tableRows,
-    styles: { fontSize: 8 },
+    styles: { fontSize: 8, font: PDF_FONT_NAME },
     headStyles: { fillColor: [37, 99, 235] },
   });
 
@@ -88,7 +95,7 @@ export async function generatePdf(
       startY: (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6,
       head: [['Material', 'Sheets', 'Cost']],
       body: usageRows,
-      styles: { fontSize: 8 },
+      styles: { fontSize: 8, font: PDF_FONT_NAME },
       headStyles: { fillColor: [37, 99, 235] },
       tableWidth: 100,
     });
