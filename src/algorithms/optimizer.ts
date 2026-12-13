@@ -1,6 +1,7 @@
 import type { CuttingAlgorithm, PieceDefinition, CuttingSettings, MaterialStock, OffcutItem, SheetSize, LayoutResult, SheetLayout, PlacedPiece, FreeRect, MaterialUsage } from '../types';
 import { findBestPlacement, placePiece } from './maxRects';
 import { findGuillotinePlacement, placeGuillotine } from './guillotine';
+import { disjointRects } from './disjointRects';
 import { MIN_OFFCUT_AREA } from '../constants/defaults';
 
 interface PieceInstance {
@@ -239,7 +240,8 @@ function packMaterial(
     const ua = usableArea(ob.bin.size, ob.bin.trim);
     const placedArea = ob.placed.reduce((sum, p) => sum + p.width * p.height, 0);
     const wasted = ua - placedArea;
-    const freeOffcuts = clipFreeRects(ob.freeRects, ob.bin.size, ob.bin.trim).filter(r => r.width * r.height >= MIN_OFFCUT_AREA);
+    // Non-overlapping, so a saved offcut never counts the same material twice (MaxRects overlaps).
+    const freeOffcuts = disjointRects(clipFreeRects(ob.freeRects, ob.bin.size, ob.bin.trim), MIN_OFFCUT_AREA);
     sheets.push({
       sheetIndex: ob.sheetIndex,
       materialId: material.id,
