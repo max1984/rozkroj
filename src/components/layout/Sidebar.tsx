@@ -7,14 +7,15 @@ import { PieceList } from '../pieces/PieceList';
 import { OffcutStock } from '../pieces/OffcutStock';
 import { useTranslation } from '../../hooks/useTranslation';
 
-export function Sidebar() {
+/** `hiddenOnMobile` hides it below the md breakpoint, where App shows one panel at a time. */
+export function Sidebar({ hiddenOnMobile = false }: { hiddenOnMobile?: boolean }) {
   const { t } = useTranslation();
 
   return (
-    <aside className="w-72 flex-shrink-0 border-r border-line overflow-y-auto flex flex-col bg-surface-2">
+    <aside className={`w-full md:w-72 flex-shrink-0 md:border-r border-line overflow-y-auto flex-col bg-surface-2 ${hiddenOnMobile ? 'hidden md:flex' : 'flex'}`}>
       <div className="p-4 space-y-5 flex-1">
         {/* Unit toggle at top */}
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-[11px] font-mono font-semibold uppercase tracking-widest text-muted">{t.settingsHeading}</span>
           <div className="flex items-center gap-2">
             <LanguageSwitcher />

@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { useTranslation } from './hooks/useTranslation';
 import { useStore } from './store';
 import { isEditableElement } from './utils/dom';
 import { Toolbar } from './components/toolbar/Toolbar';
@@ -13,6 +14,10 @@ export default function App() {
   // temporal.undo()/redo() directly — see their definition in store/index.ts
   // for why (they also recompute `layout`, which zundo's raw undo/redo skip).
   const undo = useStore(s => s.undo);
+  const { t } = useTranslation();
+  // Below the md breakpoint there is no room for the sidebar next to the sheet,
+  // so the two panels become tabs. Desktop shows both and ignores this.
+  const [mobileTab, setMobileTab] = useState<'settings' | 'layout'>('settings');
   const redo = useStore(s => s.redo);
 
   useEffect(() => {
@@ -59,9 +64,23 @@ export default function App() {
   return (
     <div className="flex flex-col h-screen bg-bg text-ink">
       <Toolbar />
+      <div className="md:hidden flex border-b border-line bg-surface" role="tablist" aria-label={t.mobileTabsLabel}>
+        {(['settings', 'layout'] as const).map(tab => (
+          <button
+            key={tab}
+            type="button"
+            role="tab"
+            aria-selected={mobileTab === tab}
+            onClick={() => setMobileTab(tab)}
+            className={`flex-1 py-2.5 text-sm font-medium border-b-2 ${mobileTab === tab ? 'border-accent text-ink' : 'border-transparent text-muted'}`}
+          >
+            {tab === 'settings' ? t.mobileTabSettings : t.mobileTabLayout}
+          </button>
+        ))}
+      </div>
       <div className="flex flex-1 overflow-hidden">
-        <Sidebar />
-        <main className="flex-1 overflow-auto p-5 space-y-4">
+        <Sidebar hiddenOnMobile={mobileTab !== 'settings'} />
+        <main className={`flex-1 overflow-auto p-3 md:p-5 space-y-4 ${mobileTab === 'layout' ? 'block' : 'hidden md:block'}`}>
           <SummaryPanel />
           <LayoutViewer />
         </main>

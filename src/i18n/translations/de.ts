@@ -38,6 +38,9 @@ export const de: Translations = {
 
   // Sidebar
   settingsHeading: 'Einstellungen',
+  mobileTabSettings: 'Einstellungen & Teile',
+  mobileTabLayout: 'Zuschnittplan',
+  mobileTabsLabel: 'Ansicht',
   unitSwitcherTitle: 'Einheit',
 
   // MaterialManager

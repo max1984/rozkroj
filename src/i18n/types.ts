@@ -39,6 +39,9 @@ export interface Translations {
 
   // Sidebar
   settingsHeading: string;
+  mobileTabSettings: string;
+  mobileTabLayout: string;
+  mobileTabsLabel: string;
   unitSwitcherTitle: string;
 
   // MaterialManager

@@ -48,6 +48,9 @@ export const pl: Translations = {
 
   // Sidebar
   settingsHeading: 'Ustawienia',
+  mobileTabSettings: 'Ustawienia i formatki',
+  mobileTabLayout: 'Układ',
+  mobileTabsLabel: 'Widok',
   unitSwitcherTitle: 'Jednostka',
 
   // MaterialManager

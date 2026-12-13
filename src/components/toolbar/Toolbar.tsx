@@ -130,12 +130,12 @@ export function Toolbar() {
   };
 
   return (
-    <header className="flex items-center gap-3 px-4 py-2.5 border-b border-line bg-surface">
+    <header className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 border-b border-line bg-surface">
       {/* Logo */}
       <div className="flex items-center gap-2 mr-2">
         <CutMark />
         <input
-          className="font-semibold text-ink bg-transparent border-none outline-none focus:ring-1 focus:ring-accent rounded-sm px-1 text-sm"
+          className="w-36 md:w-auto min-w-0 font-semibold text-ink bg-transparent border-none outline-none focus:ring-1 focus:ring-accent rounded-sm px-1 text-sm"
           value={nameDraft}
           onChange={e => setNameDraft(e.target.value)}
           onBlur={commitName}

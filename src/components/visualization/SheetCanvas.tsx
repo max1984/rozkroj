@@ -1,4 +1,4 @@
-import { memo, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import { Stage, Layer, Rect, Text, Line, Group } from 'react-konva';
 import { useStore } from '../../store';
@@ -37,8 +37,19 @@ export function SheetCanvas({ sheet, sheetWidth, sheetHeight, zoom = 1 }: Props)
   const { format, unit } = useUnitDisplay();
   const { t } = useTranslation();
   const [hoveredFree, setHoveredFree] = useState<number | null>(null);
+  // "Fit" means fit the box the canvas sits in: on a phone that is far narrower than 700 px.
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [boxWidth, setBoxWidth] = useState(CANVAS_MAX_W);
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) => setBoxWidth(entry.contentRect.width));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const maxW = Math.max(200, Math.min(CANVAS_MAX_W, boxWidth - 2));
 
-  const scale = Math.min(CANVAS_MAX_W / sheetWidth, CANVAS_MAX_H / sheetHeight) * zoom;
+  const scale = Math.min(maxW / sheetWidth, CANVAS_MAX_H / sheetHeight) * zoom;
   const canvasW = Math.round(sheetWidth * scale);
   const canvasH = Math.round(sheetHeight * scale);
 
@@ -46,7 +57,7 @@ export function SheetCanvas({ sheet, sheetWidth, sheetHeight, zoom = 1 }: Props)
   const gridStep = gridIntervalMm(sheetWidth); // mm
 
   return (
-    <div className="overflow-auto">
+    <div ref={wrapRef} className="overflow-auto">
       <Stage width={canvasW} height={canvasH} className="border border-line rounded-lg">
         <Layer>
           {/* Sheet background — also doubles as the "click empty space to deselect" target,
