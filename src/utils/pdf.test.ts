@@ -194,3 +194,26 @@ describe('generatePdf — Polish letters', () => {
     expect(tableFonts.every(f => f === 'DejaVuSans')).toBe(true);
   });
 });
+
+describe('generatePdf — piece labels on the sheet diagram', () => {
+  afterEach(() => {
+    textCalls = [];
+  });
+
+  it('marks rotated pieces with [R] and prints each piece size as placed', async () => {
+    const p = { ...piece({ top: false, right: false, bottom: false, left: false }), name: 'Półka', width: 600, height: 400 };
+    const sheet = {
+      sheetIndex: 0, materialId: 'm1', width: 2440, height: 1220,
+      placedPieces: [
+        { definitionId: p.id, instanceIndex: 0, x: 0, y: 0, width: 400, height: 600, rotated: true, sheetIndex: 0 },
+        { definitionId: p.id, instanceIndex: 1, x: 500, y: 0, width: 600, height: 400, rotated: false, sheetIndex: 0 },
+      ],
+      freeRects: [], usableArea: 2440 * 1220, wastedArea: 0, wastePercent: 0,
+    };
+    await generatePdf({ ...emptyLayout(), sheets: [sheet] }, project({ pieces: [p] }), false, 'Projekt');
+    expect(textCalls).toContain('[R] Półka');
+    expect(textCalls).toContain('Półka');
+    expect(textCalls).toContain('400 × 600');
+    expect(textCalls).toContain('600 × 400');
+  });
+});

@@ -3,6 +3,7 @@ import autoTable from 'jspdf-autotable';
 import type { LayoutResult, Project, PieceDefinition } from '../types';
 import { formatDisplay } from './units';
 import { totalBandingLengthMm, mapEdgeBandingForRotation } from './edgeBanding';
+import { pieceDimsLabel } from './pieceLabels';
 
 export function edgesLabel(p: PieceDefinition): string {
   const letters = [
@@ -143,10 +144,17 @@ export async function generatePdf(
       doc.rect(x, y, w, h, 'FD');
 
       if (w > 8 && h > 5) {
-        doc.setFontSize(Math.min(6, w * 0.5, h * 0.8));
+        // Same information as the on-screen sheet: "[R]" for a piece the optimizer turned 90°
+        // (the PDF font has no ↻ glyph) and, where there is room, its size as placed.
+        const fontSize = Math.min(6, w * 0.5, h * 0.8);
+        doc.setFontSize(fontSize);
         doc.setTextColor(255, 255, 255);
-        const label = def.name.length > 12 ? def.name.slice(0, 11) + '…' : def.name;
-        doc.text(label, x + 1, y + h / 2 + 1);
+        const name = def.name.length > 12 ? def.name.slice(0, 11) + '…' : def.name;
+        const label = pp.rotated ? `[R] ${name}` : name;
+        const lineH = fontSize * 0.45;
+        const showDims = h > lineH * 2 + 2;
+        doc.text(label, x + 1, y + h / 2 + (showDims ? 0 : 1));
+        if (showDims) doc.text(pieceDimsLabel(pp.width, pp.height, unit), x + 1, y + h / 2 + lineH + 1);
       }
 
       const banding = mapEdgeBandingForRotation(def.edgeBanding, pp.rotated);
