@@ -1,4 +1,4 @@
-import type { FreeRect } from '../types';
+import type { CutLine, FreeRect } from '../types';
 
 // Guillotine packing: free rects never overlap, and every placement splits the rect it lands in
 // with one straight edge-to-edge cut into two disjoint leftovers. Every resulting layout can
@@ -39,6 +39,36 @@ export function findGuillotinePlacement(
   return { rectIndex, x, y, rotated };
 }
 
+/** The first cut runs across the whole free rect, along the axis of the shorter leftover. */
+function firstCutIsHorizontal(fr: FreeRect, w: number, h: number): boolean {
+  return fr.width - w < fr.height - h;
+}
+
+/**
+ * Saw cuts that free a w×h block (kerf included) from the top-left of `fr`, in the order
+ * they are made: first the edge-to-edge cut across the whole rect, then the shorter cut
+ * that separates the block from its strip. Lines sit in the middle of the kerf. A cut is
+ * left out when the block already reaches that edge of the rect.
+ *
+ * Collected in placement order these form a valid cutting sequence: a free rect only
+ * exists once the cuts that created it have been made.
+ */
+export function guillotineCuts(fr: FreeRect, w: number, h: number, kerf: number): CutLine[] {
+  const cutX = fr.x + w - kerf / 2;
+  const cutY = fr.y + h - kerf / 2;
+  const needVertical = fr.width - w > 0;
+  const needHorizontal = fr.height - h > 0;
+  const cuts: CutLine[] = [];
+  if (firstCutIsHorizontal(fr, w, h)) {
+    if (needHorizontal) cuts.push({ x1: fr.x, y1: cutY, x2: fr.x + fr.width, y2: cutY });
+    if (needVertical) cuts.push({ x1: cutX, y1: fr.y, x2: cutX, y2: fr.y + h });
+  } else {
+    if (needVertical) cuts.push({ x1: cutX, y1: fr.y, x2: cutX, y2: fr.y + fr.height });
+    if (needHorizontal) cuts.push({ x1: fr.x, y1: cutY, x2: fr.x + w, y2: cutY });
+  }
+  return cuts;
+}
+
 /**
  * Places a w×h block (kerf already included) at the top-left of freeRects[rectIndex] and
  * replaces that rect with its two guillotine leftovers. The cut runs along the axis of the
@@ -50,7 +80,7 @@ export function placeGuillotine(freeRects: FreeRect[], rectIndex: number, w: num
   const leftoverH = fr.height - h;
   let right: FreeRect;
   let bottom: FreeRect;
-  if (leftoverW < leftoverH) {
+  if (firstCutIsHorizontal(fr, w, h)) {
     // Horizontal cut across the full width: the bottom strip keeps the whole width.
     right = { x: fr.x + w, y: fr.y, width: leftoverW, height: h };
     bottom = { x: fr.x, y: fr.y + h, width: fr.width, height: leftoverH };

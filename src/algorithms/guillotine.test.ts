@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findGuillotinePlacement, placeGuillotine } from './guillotine';
+import { findGuillotinePlacement, guillotineCuts, placeGuillotine } from './guillotine';
 import { runOptimizer } from './optimizer';
 import type { CuttingSettings, FreeRect, MaterialStock, PieceDefinition } from '../types';
 
@@ -141,5 +141,67 @@ describe('runOptimizer with the guillotine algorithm', () => {
       { x: 100, y: 100, width: 100, height: 100 },
     ];
     expect(isGuillotineCuttable(pinwheel)).toBe(false);
+  });
+});
+
+describe('guillotineCuts', () => {
+  const fr = { x: 0, y: 0, width: 1000, height: 500 };
+
+  it('cuts across the whole rect first, then frees the block from its strip (kerf centred)', () => {
+    // 900x100 block: leftover 100 wide vs 400 high, so the first cut is horizontal.
+    expect(guillotineCuts(fr, 900, 100, 4)).toEqual([
+      { x1: 0, y1: 98, x2: 1000, y2: 98 },
+      { x1: 898, y1: 0, x2: 898, y2: 100 },
+    ]);
+    // 300x450 block: leftover 700 wide vs 50 high, so the first cut is vertical.
+    expect(guillotineCuts(fr, 300, 450, 4)).toEqual([
+      { x1: 298, y1: 0, x2: 298, y2: 500 },
+      { x1: 0, y1: 448, x2: 300, y2: 448 },
+    ]);
+  });
+
+  it('skips a cut when the block already reaches that edge', () => {
+    expect(guillotineCuts(fr, 1000, 100, 4)).toEqual([{ x1: 0, y1: 98, x2: 1000, y2: 98 }]);
+    expect(guillotineCuts(fr, 1000, 500, 4)).toEqual([]);
+  });
+});
+
+describe('cut sequence from runOptimizer', () => {
+  const settings: CuttingSettings = { sawKerf: 4, freshEdge: true, freshEdgeTrim: 10 };
+  const mat: MaterialStock = { id: 'm1', name: 'Płyta', color: '#222', size: { label: 'S', width: 2800, height: 2070 }, pricePerSheet: 100 };
+
+  function pieces(seed: number): PieceDefinition[] {
+    const r = rng(seed);
+    return Array.from({ length: 10 }, (_, i) => ({
+      id: `p${i}`, name: `P${i}`, materialId: 'm1',
+      width: 80 + Math.floor(r() * 900), height: 80 + Math.floor(r() * 700),
+      quantity: 1 + Math.floor(r() * 3), grain: 'none', rotationAllowed: true, priority: false,
+      edgeBanding: { top: false, right: false, bottom: false, left: false }, color: '#000',
+    }) as PieceDefinition);
+  }
+
+  it('never cuts through a piece and stays on the sheet (200 random projects)', () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const result = runOptimizer(pieces(seed), [mat], [], settings, 'guillotine');
+      for (const sheet of result.sheets) {
+        expect(sheet.cuts?.length ?? 0).toBeGreaterThan(0);
+        for (const c of sheet.cuts ?? []) {
+          expect(c.x1 === c.x2 || c.y1 === c.y2).toBe(true);
+          for (const v of [c.x1, c.x2]) expect(v >= 0 && v <= sheet.width).toBe(true);
+          for (const v of [c.y1, c.y2]) expect(v >= 0 && v <= sheet.height).toBe(true);
+          for (const p of sheet.placedPieces) {
+            const crosses = c.x1 === c.x2
+              ? p.x < c.x1 && c.x1 < p.x + p.width && Math.max(c.y1, p.y) < Math.min(c.y2, p.y + p.height)
+              : p.y < c.y1 && c.y1 < p.y + p.height && Math.max(c.x1, p.x) < Math.min(c.x2, p.x + p.width);
+            expect(crosses, `seed ${seed}`).toBe(false);
+          }
+        }
+      }
+    }
+  });
+
+  it('only the guillotine algorithm reports cuts', () => {
+    const result = runOptimizer(pieces(1), [mat], [], settings, 'maxrects');
+    expect(result.sheets.every(s => s.cuts === undefined)).toBe(true);
   });
 });

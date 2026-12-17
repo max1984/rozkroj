@@ -1,6 +1,6 @@
-import type { CuttingAlgorithm, PieceDefinition, CuttingSettings, MaterialStock, OffcutItem, SheetSize, LayoutResult, SheetLayout, PlacedPiece, FreeRect, MaterialUsage } from '../types';
+import type { CuttingAlgorithm, PieceDefinition, CuttingSettings, MaterialStock, OffcutItem, SheetSize, LayoutResult, SheetLayout, PlacedPiece, FreeRect, MaterialUsage, CutLine } from '../types';
 import { findBestPlacement, placePiece } from './maxRects';
-import { findGuillotinePlacement, placeGuillotine } from './guillotine';
+import { findGuillotinePlacement, guillotineCuts, placeGuillotine } from './guillotine';
 import { disjointRects } from './disjointRects';
 import { MIN_OFFCUT_AREA } from '../constants/defaults';
 
@@ -159,6 +159,7 @@ interface OpenBin {
   freeRects: FreeRect[];
   placed: PlacedPiece[];
   sheetIndex: number;
+  cuts: CutLine[];
 }
 
 function packMaterial(
@@ -193,7 +194,10 @@ function packMaterial(
       if (!g) return false;
       const pw = g.rotated ? inst.height : inst.width;
       const ph = g.rotated ? inst.width : inst.height;
-      ob.freeRects = placeGuillotine(ob.freeRects, g.rectIndex, pw + settings.sawKerf, ph + settings.sawKerf);
+      const blockW = pw + settings.sawKerf;
+      const blockH = ph + settings.sawKerf;
+      ob.cuts.push(...guillotineCuts(ob.freeRects[g.rectIndex], blockW, blockH, settings.sawKerf));
+      ob.freeRects = placeGuillotine(ob.freeRects, g.rectIndex, blockW, blockH);
       ob.placed.push({ definitionId: inst.definitionId, instanceIndex: inst.instanceIndex, x: g.x, y: g.y, width: pw, height: ph, rotated: g.rotated, sheetIndex: ob.sheetIndex });
       return true;
     }
@@ -220,7 +224,7 @@ function packMaterial(
     let opened: OpenBin | null = null;
     for (;;) {
       const bin = nextBin(inst);
-      const ob: OpenBin = { bin, freeRects: initFreeRects(bin.size, bin.trim, settings.sawKerf), placed: [], sheetIndex: sheetIndex };
+      const ob: OpenBin = { bin, freeRects: initFreeRects(bin.size, bin.trim, settings.sawKerf), placed: [], sheetIndex: sheetIndex, cuts: [] };
       if (tryPlaceOnBin(inst, ob)) {
         sheetIndex++;
         opened = ob;
@@ -250,6 +254,7 @@ function packMaterial(
       height: ob.bin.size.height,
       placedPieces: [...ob.placed],
       freeRects: freeOffcuts,
+      ...(algorithm === 'guillotine' ? { cuts: ob.cuts } : {}),
       usableArea: ua,
       wastedArea: Math.max(0, wasted),
       wastePercent: ua > 0 ? Math.round((Math.max(0, wasted) / ua) * 100) : 0,

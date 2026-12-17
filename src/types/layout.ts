@@ -9,6 +9,14 @@ export interface PlacedPiece {
   sheetIndex: number;
 }
 
+/** One straight saw cut on a sheet, in sheet coordinates (mm). */
+export interface CutLine {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
 export interface FreeRect {
   x: number;
   y: number;
@@ -24,6 +32,8 @@ export interface SheetLayout {
   height: number;
   placedPieces: PlacedPiece[];
   freeRects: FreeRect[];
+  /** Guillotine algorithm only: saw cuts in the order they can be made. */
+  cuts?: CutLine[];
   usableArea: number;
   wastedArea: number;
   wastePercent: number;
