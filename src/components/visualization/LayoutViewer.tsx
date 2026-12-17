@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Scissors } from 'lucide-react';
 import { useStore } from '../../store';
 import { SheetCanvas } from './SheetCanvas';
 import { useTranslation } from '../../hooks/useTranslation';
@@ -15,6 +15,7 @@ export function LayoutViewer() {
   const [sheetIdx, setSheetIdx] = useState(0);
   const [zoomIdx, setZoomIdx] = useState(0);
   const zoom = ZOOM_LEVELS[zoomIdx];
+  const [showCuts, setShowCuts] = useState(false);
 
   // sheetIdx is local view state, not reset by the store on its own. The
   // clamp below (against the CURRENT layout.sheets.length) already handles
@@ -114,6 +115,17 @@ export function LayoutViewer() {
           </button>
         </div>
 
+        {(sheet.cuts?.length ?? 0) > 0 && (
+          <button
+            onClick={() => setShowCuts(v => !v)}
+            aria-pressed={showCuts}
+            className={`flex items-center gap-1 text-xs px-2 py-0.5 rounded border ${showCuts ? 'bg-accent-soft border-accent' : 'border-line hover:bg-accent-soft'}`}
+          >
+            <Scissors size={14} />
+            {t.showCuts}
+          </button>
+        )}
+
         <span className={`text-sm font-medium font-mono tabular-nums ${sheet.wastePercent > 30 ? 'text-danger' : sheet.wastePercent > 15 ? 'text-warn' : 'text-good'}`}>
           {t.wastePercentOnSheet(sheet.wastePercent)}
         </span>
@@ -124,6 +136,7 @@ export function LayoutViewer() {
         sheetWidth={sheet.width}
         sheetHeight={sheet.height}
         zoom={zoom}
+        showCuts={showCuts}
       />
 
       {layout.unplacedPieces.length > 0 && (

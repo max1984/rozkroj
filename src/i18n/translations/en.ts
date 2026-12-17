@@ -126,6 +126,7 @@ export const en: Translations = {
   zoomIn: 'Zoom in',
   zoomOut: 'Zoom out',
   zoomFit: 'Fit',
+  showCuts: 'Cut sequence',
   offcutBadge: 'offcut',
   wastePercentOnSheet: (pct) => `${pct}% waste on this sheet`,
   unplacedWarning: (count) => `⚠ ${count} piece${count !== 1 ? 's' : ''} could not be placed (too large for sheet)`,

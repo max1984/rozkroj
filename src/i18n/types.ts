@@ -127,6 +127,7 @@ export interface Translations {
   zoomIn: string;
   zoomOut: string;
   zoomFit: string;
+  showCuts: string;
   offcutBadge: string;
   wastePercentOnSheet: (pct: number) => string;
   unplacedWarning: (count: number) => string;

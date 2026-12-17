@@ -138,6 +138,7 @@ export const pl: Translations = {
   zoomIn: 'Powiększ',
   zoomOut: 'Pomniejsz',
   zoomFit: 'Dopasuj',
+  showCuts: 'Kolejność cięć',
   offcutBadge: 'odpad',
   wastePercentOnSheet: (pct) => `${pct}% odpadu na tym arkuszu`,
   unplacedWarning: (count) =>

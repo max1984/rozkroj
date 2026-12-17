@@ -201,3 +201,20 @@ describe('SheetCanvas', () => {
     expect(screen.getByText('720 × 400')).toBeTruthy();
   });
 });
+
+describe('SheetCanvas cut sequence', () => {
+  const cuts = [
+    { x1: 0, y1: 600, x2: 2440, y2: 600 },
+    { x1: 1200, y1: 0, x2: 1200, y2: 600 },
+  ];
+
+  it('draws numbered cut lines only when showCuts is on', () => {
+    const sheet = { ...sheetWith([]), cuts };
+    const { rerender } = render(<SheetCanvas sheet={sheet} sheetWidth={2440} sheetHeight={1220} />);
+    expect(screen.queryAllByTestId('cut-line')).toHaveLength(0);
+    rerender(<SheetCanvas sheet={sheet} sheetWidth={2440} sheetHeight={1220} showCuts />);
+    const lines = screen.getAllByTestId('cut-line');
+    expect(lines.map(l => l.textContent)).toEqual(['1', '2']);
+    cleanup();
+  });
+});

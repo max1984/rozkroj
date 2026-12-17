@@ -126,6 +126,7 @@ export const de: Translations = {
   zoomIn: 'Vergrößern',
   zoomOut: 'Verkleinern',
   zoomFit: 'Einpassen',
+  showCuts: 'Schnittfolge',
   offcutBadge: 'Reststück',
   wastePercentOnSheet: (pct) => `${pct}% Verschnitt auf dieser Platte`,
   unplacedWarning: (count) => `⚠ ${count} Teil${count !== 1 ? 'e' : ''} konnte${count !== 1 ? 'n' : ''} nicht platziert werden (zu groß für die Platte)`,

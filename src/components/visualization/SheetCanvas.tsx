@@ -15,17 +15,19 @@ interface Props {
   sheetHeight: number;
   /** Multiplier on top of the fit-to-box scale; the wrapper scrolls to pan when > 1. */
   zoom?: number;
+  /** Draw the guillotine cut sequence (sheet.cuts) as numbered dashed lines. */
+  showCuts?: boolean;
 }
 
 const CANVAS_MAX_W = 700;
 const CANVAS_MAX_H = 500;
 
 const PALETTE = {
-  light: { sheetBg: '#ffffff', grid: '#e3e8e9', waste: 'rgba(179,38,30,0.07)', wasteStroke: 'rgba(179,38,30,0.28)', ruler: '#5c6e70', highlight: '#d6521a', banding: '#d6521a' },
-  dark: { sheetBg: '#1a2224', grid: '#263032', waste: 'rgba(239,107,92,0.1)', wasteStroke: 'rgba(239,107,92,0.32)', ruler: '#8ea3a5', highlight: '#ff7c3e', banding: '#ff7c3e' },
+  light: { sheetBg: '#ffffff', grid: '#e3e8e9', waste: 'rgba(179,38,30,0.07)', wasteStroke: 'rgba(179,38,30,0.28)', ruler: '#5c6e70', highlight: '#d6521a', banding: '#d6521a', cut: '#2563eb' },
+  dark: { sheetBg: '#1a2224', grid: '#263032', waste: 'rgba(239,107,92,0.1)', wasteStroke: 'rgba(239,107,92,0.32)', ruler: '#8ea3a5', highlight: '#ff7c3e', banding: '#ff7c3e', cut: '#60a5fa' },
 };
 
-export function SheetCanvas({ sheet, sheetWidth, sheetHeight, zoom = 1 }: Props) {
+export function SheetCanvas({ sheet, sheetWidth, sheetHeight, zoom = 1, showCuts = false }: Props) {
   const pieces = useStore(s => s.pieces);
   const selectedPieceId = useStore(s => s.selectedPieceId);
   const hoveredPieceId = useStore(s => s.hoveredPieceId);
@@ -115,6 +117,23 @@ export function SheetCanvas({ sheet, sheetWidth, sheetHeight, zoom = 1 }: Props)
                 onSelect={setSelectedPieceId}
                 onHover={setHoveredPieceId}
               />
+            );
+          })}
+
+          {/* Cut sequence (guillotine only): numbered in the order the cuts can be made */}
+          {showCuts && sheet.cuts?.map((cut, i) => {
+            // Badge at the start of the cut, kept inside the canvas for cuts along an edge.
+            const bx = Math.min(cut.x1 * scale + 2, canvasW - 20);
+            const by = Math.min(cut.y1 * scale + 2, canvasH - 16);
+            return (
+              <Group key={`cut-${i}`} listening={false} name="cut-line">
+                <Line
+                  points={[cut.x1 * scale, cut.y1 * scale, cut.x2 * scale, cut.y2 * scale]}
+                  stroke={c.cut} strokeWidth={2} dash={[6, 4]}
+                />
+                <Rect x={bx} y={by} width={18} height={14} cornerRadius={3} fill={c.cut} />
+                <Text x={bx} y={by + 1} width={18} align="center" text={String(i + 1)} fontSize={10} fill="#ffffff" />
+              </Group>
             );
           })}
 

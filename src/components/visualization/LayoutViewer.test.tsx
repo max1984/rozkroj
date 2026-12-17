@@ -21,8 +21,8 @@ vi.mock('../../store', () => ({
 // jsdom doesn't provide — stub it out to isolate LayoutViewer's own logic
 // (sheet navigation, waste display, unplaced-pieces banner).
 vi.mock('./SheetCanvas', () => ({
-  SheetCanvas: ({ sheetWidth, sheetHeight, zoom }: { sheetWidth: number; sheetHeight: number; zoom?: number }) => (
-    <div data-testid="sheet-canvas" data-zoom={zoom}>{sheetWidth}x{sheetHeight}</div>
+  SheetCanvas: ({ sheetWidth, sheetHeight, zoom, showCuts }: { sheetWidth: number; sheetHeight: number; zoom?: number; showCuts?: boolean }) => (
+    <div data-testid="sheet-canvas" data-zoom={zoom} data-show-cuts={String(!!showCuts)}>{sheetWidth}x{sheetHeight}</div>
   ),
 }));
 
@@ -51,6 +51,21 @@ describe('LayoutViewer', () => {
     pieces = [{ id: 'p1', name: 'A', materialId: 'm1', width: 100, height: 100, quantity: 1, grain: 'none', rotationAllowed: true, priority: false, edgeBanding: { top: false, right: false, bottom: false, left: false }, color: '#000' }];
     render(<LayoutViewer />);
     expect(screen.getByText('Computing layout…')).toBeTruthy();
+  });
+
+  it('offers the cut sequence toggle only for a sheet that has cuts', () => {
+    layout = {
+      sheets: [sheet({ cuts: [{ x1: 0, y1: 400, x2: 1000, y2: 400 }] }), sheet({ sheetIndex: 1 })],
+      unplacedPieces: [], totalWastePercent: 10, materialUsage: [], totalCost: 0, computedAt: 0,
+    };
+    render(<LayoutViewer />);
+    const toggle = screen.getByRole('button', { name: /Cut sequence/ });
+    expect(screen.getByTestId('sheet-canvas').dataset.showCuts).toBe('false');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('sheet-canvas').dataset.showCuts).toBe('true');
+    fireEvent.click(screen.getByLabelText('Next sheet'));
+    expect(screen.queryByRole('button', { name: /Cut sequence/ })).toBeNull();
   });
 
   it('renders the first sheet by default with its dimensions', () => {
