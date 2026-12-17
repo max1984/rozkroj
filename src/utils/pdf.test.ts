@@ -16,6 +16,8 @@ function piece(edgeBanding: PieceDefinition['edgeBanding']): PieceDefinition {
 let savedFilename = '';
 let textCalls: string[] = [];
 let rectCalls: { w: number; h: number }[] = [];
+let lineCalls = 0;
+let dashCalls: number[] = [];
 vi.mock('jspdf', () => ({
   default: class {
     lastAutoTable = { finalY: 0 };
@@ -26,7 +28,8 @@ vi.mock('jspdf', () => ({
     setLineWidth() {}
     text(s: string) { textCalls.push(s); }
     rect(_x: number, _y: number, w: number, h: number) { rectCalls.push({ w, h }); }
-    line() {}
+    line() { lineCalls++; }
+    setLineDashPattern(pattern: number[]) { dashCalls.push(pattern.length); }
     addPage() {}
     addFileToVFS(name: string) { fontFiles.push(name); }
     addFont(_file: string, name: string, style: string) { fontsAdded.push(`${name}/${style}`); }
@@ -215,5 +218,33 @@ describe('generatePdf — piece labels on the sheet diagram', () => {
     expect(textCalls).toContain('Półka');
     expect(textCalls).toContain('400 × 600');
     expect(textCalls).toContain('600 × 400');
+  });
+});
+
+describe('generatePdf — guillotine cut sequence', () => {
+  afterEach(() => {
+    textCalls = [];
+    lineCalls = 0;
+    dashCalls = [];
+  });
+
+  const sheetWithCuts = {
+    sheetIndex: 0, materialId: 'm1', width: 2440, height: 1220, placedPieces: [],
+    freeRects: [], usableArea: 2440 * 1220, wastedArea: 0, wastePercent: 0,
+    cuts: [{ x1: 0, y1: 600, x2: 2440, y2: 600 }, { x1: 1200, y1: 0, x2: 1200, y2: 600 }],
+  };
+
+  it('draws numbered dashed cut lines and a legend on full-size sheet pages', async () => {
+    await generatePdf({ ...emptyLayout(), sheets: [sheetWithCuts] }, project(), false, 'Projekt');
+    expect(textCalls).toContain('1');
+    expect(textCalls).toContain('2');
+    expect(textCalls.some(t => t.startsWith('Blue dashed lines: cut sequence'))).toBe(true);
+    expect(dashCalls).toEqual([2, 0]);
+  });
+
+  it('leaves cut lines off the all-on-one-page overview', async () => {
+    await generatePdf({ ...emptyLayout(), sheets: [sheetWithCuts] }, project(), true, 'Projekt');
+    expect(textCalls.some(t => t.startsWith('Blue dashed lines'))).toBe(false);
+    expect(dashCalls).toEqual([]);
   });
 });

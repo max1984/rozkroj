@@ -103,7 +103,7 @@ export async function generatePdf(
   }
 
   // --- Sheet layout pages ---
-  const drawSheet = (sheetIdx: number, offsetX: number, offsetY: number, maxW: number, maxH: number) => {
+  const drawSheet = (sheetIdx: number, offsetX: number, offsetY: number, maxW: number, maxH: number, withCuts = false) => {
     const sheet = layout.sheets[sheetIdx];
     const material = materialMap.get(sheet.materialId);
     const sheetW = sheet.width;
@@ -168,6 +168,31 @@ export async function generatePdf(
       }
     }
 
+    // Guillotine cut sequence: numbered dashed lines, on full-size sheet pages only (the
+    // all-on-one-page overview cells are too small for numbers to stay readable).
+    if (withCuts && sheet.cuts && sheet.cuts.length > 0) {
+      doc.setDrawColor(37, 99, 235);
+      doc.setLineWidth(0.4);
+      doc.setLineDashPattern([2, 1], 0);
+      for (const cut of sheet.cuts) {
+        doc.line(offsetX + cut.x1 * scale, offsetY + cut.y1 * scale, offsetX + cut.x2 * scale, offsetY + cut.y2 * scale);
+      }
+      doc.setLineDashPattern([], 0);
+      doc.setFontSize(6);
+      sheet.cuts.forEach((cut, i) => {
+        // Badge at the start of the cut, kept inside the sheet outline.
+        const bx = Math.min(offsetX + cut.x1 * scale + 0.5, offsetX + sw - 5);
+        const by = Math.min(offsetY + cut.y1 * scale + 0.5, offsetY + sh - 3.5);
+        doc.setFillColor(37, 99, 235);
+        doc.rect(bx, by, 4.5, 3, 'F');
+        doc.setTextColor(255, 255, 255);
+        doc.text(String(i + 1), bx + 2.25, by + 2.3, { align: 'center' });
+      });
+      doc.setFontSize(7);
+      doc.setTextColor(37, 99, 235);
+      doc.text('Blue dashed lines: cut sequence, cut in numbered order.', offsetX, offsetY + sh + 9);
+    }
+
     // Ruler
     doc.setTextColor(150);
     doc.setFontSize(6);
@@ -206,7 +231,7 @@ export async function generatePdf(
     const layoutH = pageH - margin * 2 - 15;
     for (let i = 0; i < layout.sheets.length; i++) {
       doc.addPage();
-      drawSheet(i, margin, margin + 15, layoutW, layoutH);
+      drawSheet(i, margin, margin + 15, layoutW, layoutH, true);
     }
   }
 
