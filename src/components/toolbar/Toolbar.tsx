@@ -122,7 +122,7 @@ export function Toolbar() {
         return;
       }
       const project = useStore.getState().exportProject();
-      await generatePdf(currentLayout, project, pdfAllOnOne, t.newProjectDefaultName);
+      await generatePdf(currentLayout, project, pdfAllOnOne, t.newProjectDefaultName, t.pdf);
       setShowPdfOpts(false);
     } catch {
       alert(t.pdfGenerationFailed);

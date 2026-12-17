@@ -5,12 +5,66 @@ import { formatDisplay } from './units';
 import { totalBandingLengthMm, mapEdgeBandingForRotation } from './edgeBanding';
 import { pieceDimsLabel } from './pieceLabels';
 
-export function edgesLabel(p: PieceDefinition): string {
+/** Every piece of text the PDF prints, so the export follows the app's language. */
+export interface PdfLabels {
+  /** One-letter codes for the top, right, bottom and left edge. */
+  edgeCodes: [string, string, string, string];
+  kerf: string;
+  sheetsNeeded: string;
+  totalWaste: string;
+  materialCost: string;
+  edgeBanding: string;
+  name: string;
+  material: string;
+  width: string;
+  height: string;
+  qty: string;
+  grain: string;
+  rotation: string;
+  priority: string;
+  edges: string;
+  yes: string;
+  no: string;
+  grainValues: { none: string; horizontal: string; vertical: string };
+  sheets: string;
+  cost: string;
+  sheetTitle: (n: number, wastePercent: number) => string;
+  offcut: string;
+  cutLegend: string;
+}
+
+export const PDF_LABELS_EN: PdfLabels = {
+  edgeCodes: ['T', 'R', 'B', 'L'],
+  kerf: 'Kerf',
+  sheetsNeeded: 'Sheets needed',
+  totalWaste: 'Total waste',
+  materialCost: 'Material cost',
+  edgeBanding: 'Edge banding',
+  name: 'Name',
+  material: 'Material',
+  width: 'Width',
+  height: 'Height',
+  qty: 'Qty',
+  grain: 'Grain',
+  rotation: 'Rotation',
+  priority: 'Priority',
+  edges: 'Edges',
+  yes: 'Yes',
+  no: 'No',
+  grainValues: { none: 'none', horizontal: 'horizontal', vertical: 'vertical' },
+  sheets: 'Sheets',
+  cost: 'Cost',
+  sheetTitle: (n, waste) => `Sheet ${n} — ${waste}% waste`,
+  offcut: 'offcut',
+  cutLegend: 'Blue dashed lines: cut sequence, cut in numbered order.',
+};
+
+export function edgesLabel(p: PieceDefinition, codes: PdfLabels['edgeCodes'] = PDF_LABELS_EN.edgeCodes): string {
   const letters = [
-    p.edgeBanding.top ? 'T' : '',
-    p.edgeBanding.right ? 'R' : '',
-    p.edgeBanding.bottom ? 'B' : '',
-    p.edgeBanding.left ? 'L' : '',
+    p.edgeBanding.top ? codes[0] : '',
+    p.edgeBanding.right ? codes[1] : '',
+    p.edgeBanding.bottom ? codes[2] : '',
+    p.edgeBanding.left ? codes[3] : '',
   ].filter(Boolean);
   return letters.join('');
 }
@@ -20,7 +74,8 @@ export async function generatePdf(
   layout: LayoutResult,
   project: Project,
   allOnOnePage: boolean,
-  defaultName: string
+  defaultName: string,
+  L: PdfLabels = PDF_LABELS_EN
 ): Promise<void> {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   // The built-in PDF fonts have no Polish letters (ą, ł, ż…), so names typed in Polish came out garbled.
@@ -49,7 +104,7 @@ export async function generatePdf(
   doc.setFontSize(16);
   doc.text(project.name, margin, margin + 5);
   doc.setFontSize(9);
-  const costLine = layout.totalCost > 0 ? ` | Material cost: ${formatCost(layout.totalCost)}` : '';
+  const costLine = layout.totalCost > 0 ? ` | ${L.materialCost}: ${formatCost(layout.totalCost)}` : '';
   // Same fix as SummaryPanel.tsx: totalBandingLengthMm(project.pieces) used the
   // raw piece DEFINITIONS (full requested quantity), so this overstated the
   // banding total by exactly the tape the pieces that didn't fit this run
@@ -64,20 +119,20 @@ export async function generatePdf(
     unplacedCounts.has(p.id) ? { ...p, quantity: Math.max(0, p.quantity - unplacedCounts.get(p.id)!) } : p
   );
   const bandingMm = totalBandingLengthMm(placedOnlyPieces);
-  const bandingLine = bandingMm > 0 ? ` | Edge banding: ${formatVal(Math.round(bandingMm))}` : '';
-  doc.text(`Kerf: ${formatVal(project.settings.sawKerf)} | Sheets needed: ${layout.sheets.length} | Total waste: ${layout.totalWastePercent}%${costLine}${bandingLine}`, margin, margin + 12);
+  const bandingLine = bandingMm > 0 ? ` | ${L.edgeBanding}: ${formatVal(Math.round(bandingMm))}` : '';
+  doc.text(`${L.kerf}: ${formatVal(project.settings.sawKerf)} | ${L.sheetsNeeded}: ${layout.sheets.length} | ${L.totalWaste}: ${layout.totalWastePercent}%${costLine}${bandingLine}`, margin, margin + 12);
 
   const showMaterialColumn = project.materials.length > 1;
   const tableRows = project.pieces.map(p => {
     const row = [p.name];
     if (showMaterialColumn) row.push(materialMap.get(p.materialId)?.name ?? '');
-    row.push(formatVal(p.width), formatVal(p.height), String(p.quantity), p.grain, p.rotationAllowed ? 'Yes' : 'No', p.priority ? '★' : '', edgesLabel(p));
+    row.push(formatVal(p.width), formatVal(p.height), String(p.quantity), L.grainValues[p.grain] ?? p.grain, p.rotationAllowed ? L.yes : L.no, p.priority ? '★' : '', edgesLabel(p, L.edgeCodes));
     return row;
   });
 
-  const head = ['Name'];
-  if (showMaterialColumn) head.push('Material');
-  head.push(`Width (${unit})`, `Height (${unit})`, 'Qty', 'Grain', 'Rotation', 'Priority', 'Edges');
+  const head = [L.name];
+  if (showMaterialColumn) head.push(L.material);
+  head.push(`${L.width} (${unit})`, `${L.height} (${unit})`, L.qty, L.grain, L.rotation, L.priority, L.edges);
 
   autoTable(doc, {
     startY: margin + 18,
@@ -94,7 +149,7 @@ export async function generatePdf(
     });
     autoTable(doc, {
       startY: (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6,
-      head: [['Material', 'Sheets', 'Cost']],
+      head: [[L.material, L.sheets, L.cost]],
       body: usageRows,
       styles: { fontSize: 8, font: PDF_FONT_NAME },
       headStyles: { fillColor: [37, 99, 235] },
@@ -121,8 +176,8 @@ export async function generatePdf(
     doc.setFontSize(7);
     doc.setTextColor(100);
     const materialLabel = showMaterialColumn && material ? ` (${material.name})` : '';
-    const offcutLabel = sheet.sourceOffcutId ? ' [offcut]' : '';
-    doc.text(`Sheet ${sheetIdx + 1} — ${sheet.wastePercent}% waste${materialLabel}${offcutLabel}`, offsetX, offsetY - 1);
+    const offcutLabel = sheet.sourceOffcutId ? ` [${L.offcut}]` : '';
+    doc.text(`${L.sheetTitle(sheetIdx + 1, sheet.wastePercent)}${materialLabel}${offcutLabel}`, offsetX, offsetY - 1);
 
     // Pieces
     for (const pp of sheet.placedPieces) {
@@ -190,7 +245,7 @@ export async function generatePdf(
       });
       doc.setFontSize(7);
       doc.setTextColor(37, 99, 235);
-      doc.text('Blue dashed lines: cut sequence, cut in numbered order.', offsetX, offsetY + sh + 9);
+      doc.text(L.cutLegend, offsetX, offsetY + sh + 9);
     }
 
     // Ruler

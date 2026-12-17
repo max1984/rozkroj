@@ -1,3 +1,5 @@
+import type { PdfLabels } from '../utils/pdf';
+
 export type Language = 'en' | 'pl' | 'de';
 
 export const LANGUAGES: readonly Language[] = ['en', 'pl', 'de'];
@@ -128,6 +130,8 @@ export interface Translations {
   zoomOut: string;
   zoomFit: string;
   showCuts: string;
+  /** Text printed in the exported PDF. */
+  pdf: PdfLabels;
   offcutBadge: string;
   wastePercentOnSheet: (pct: number) => string;
   unplacedWarning: (count: number) => string;

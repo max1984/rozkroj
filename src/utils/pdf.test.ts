@@ -248,3 +248,27 @@ describe('generatePdf — guillotine cut sequence', () => {
     expect(dashCalls).toEqual([]);
   });
 });
+
+describe('generatePdf — language', () => {
+  afterEach(() => {
+    textCalls = [];
+  });
+
+  it('prints the labels it is given, e.g. Polish from the app language', async () => {
+    const { pl } = await import('../i18n/translations/pl');
+    const sheet = {
+      sheetIndex: 0, materialId: 'm1', width: 2440, height: 1220, placedPieces: [],
+      freeRects: [], usableArea: 2440 * 1220, wastedArea: 0, wastePercent: 12,
+      cuts: [{ x1: 0, y1: 600, x2: 2440, y2: 600 }],
+    };
+    await generatePdf({ ...emptyLayout(), sheets: [sheet] }, project(), false, 'Projekt', pl.pdf);
+    expect(textCalls.some(t => t.startsWith('Rzaz:') && t.includes('Potrzebne arkusze: 1'))).toBe(true);
+    expect(textCalls).toContain('Arkusz 1 — 12% odpadu');
+    expect(textCalls).toContain(pl.pdf.cutLegend);
+  });
+
+  it('translates edge codes', () => {
+    const p = piece({ top: true, right: false, bottom: true, left: false });
+    expect(edgesLabel(p, ['G', 'P', 'D', 'L'])).toBe('GD');
+  });
+});
