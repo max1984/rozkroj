@@ -151,6 +151,7 @@ export const en: Translations = {
     sheetTitle: (n, waste) => `Sheet ${n} — ${waste}% waste`,
     offcut: 'offcut',
     cutLegend: 'Blue dashed lines: cut sequence, cut in numbered order.',
+    unitNames: { mm: 'mm', inch: 'inch' },
   },
   offcutBadge: 'offcut',
   wastePercentOnSheet: (pct) => `${pct}% waste on this sheet`,

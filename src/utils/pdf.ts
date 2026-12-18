@@ -31,6 +31,8 @@ export interface PdfLabels {
   sheetTitle: (n: number, wastePercent: number) => string;
   offcut: string;
   cutLegend: string;
+  /** Unit name in the table headers, e.g. „Szerokość (cale)”. */
+  unitNames: { mm: string; inch: string };
 }
 
 export const PDF_LABELS_EN: PdfLabels = {
@@ -57,6 +59,7 @@ export const PDF_LABELS_EN: PdfLabels = {
   sheetTitle: (n, waste) => `Sheet ${n} — ${waste}% waste`,
   offcut: 'offcut',
   cutLegend: 'Blue dashed lines: cut sequence, cut in numbered order.',
+  unitNames: { mm: 'mm', inch: 'inch' },
 };
 
 export function edgesLabel(p: PieceDefinition, codes: PdfLabels['edgeCodes'] = PDF_LABELS_EN.edgeCodes): string {
@@ -132,7 +135,8 @@ export async function generatePdf(
 
   const head = [L.name];
   if (showMaterialColumn) head.push(L.material);
-  head.push(`${L.width} (${unit})`, `${L.height} (${unit})`, L.qty, L.grain, L.rotation, L.priority, L.edges);
+  const unitName = L.unitNames[unit] ?? unit;
+  head.push(`${L.width} (${unitName})`, `${L.height} (${unitName})`, L.qty, L.grain, L.rotation, L.priority, L.edges);
 
   autoTable(doc, {
     startY: margin + 18,

@@ -37,7 +37,8 @@ vi.mock('jspdf', () => ({
     save(filename: string) { savedFilename = filename; }
   },
 }));
-vi.mock('jspdf-autotable', () => ({ default: (_doc: unknown, opts: { styles?: { font?: string } }) => { tableFonts.push(opts.styles?.font); } }));
+vi.mock('jspdf-autotable', () => ({ default: (_doc: unknown, opts: { styles?: { font?: string }; head?: string[][] }) => { tableFonts.push(opts.styles?.font); heads.push(...(opts.head ?? [])); } }));
+let heads: string[][] = [];
 let fontFiles: string[] = [];
 let fontsAdded: string[] = [];
 let fontsSet: string[] = [];
@@ -265,6 +266,13 @@ describe('generatePdf — language', () => {
     expect(textCalls.some(t => t.startsWith('Rzaz:') && t.includes('Potrzebne arkusze: 1'))).toBe(true);
     expect(textCalls).toContain('Arkusz 1 — 12% odpadu');
     expect(textCalls).toContain(pl.pdf.cutLegend);
+  });
+
+  it('names the unit in table headers in the app language', async () => {
+    const { pl } = await import('../i18n/translations/pl');
+    heads = [];
+    await generatePdf(emptyLayout(), project({ unit: 'inch' }), false, 'Projekt', pl.pdf);
+    expect(heads.flat()).toContain('Szerokość (cale)');
   });
 
   it('translates edge codes', () => {

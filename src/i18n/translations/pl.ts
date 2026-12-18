@@ -163,6 +163,7 @@ export const pl: Translations = {
     sheetTitle: (n, waste) => `Arkusz ${n} — ${waste}% odpadu`,
     offcut: 'odpad',
     cutLegend: 'Niebieskie przerywane linie: kolejność cięć, tnij według numerów.',
+    unitNames: { mm: 'mm', inch: 'cale' },
   },
   offcutBadge: 'odpad',
   wastePercentOnSheet: (pct) => `${pct}% odpadu na tym arkuszu`,
