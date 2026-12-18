@@ -42,7 +42,14 @@ export function Toolbar() {
   // KerfSettings's numbers) already edits a local draft and commits once —
   // on submit or blur — instead of per keystroke; this just matches that.
   const [nameDraft, setNameDraft] = useState(projectName);
-  useEffect(() => { setNameDraft(projectName); }, [projectName]);
+  // Reset the draft when the stored name changes from elsewhere (undo, loading
+  // another project) — done during render, not in an effect, so there is no
+  // extra render with the stale draft (React's "adjusting state on prop change").
+  const [syncedName, setSyncedName] = useState(projectName);
+  if (syncedName !== projectName) {
+    setSyncedName(projectName);
+    setNameDraft(projectName);
+  }
   const commitName = () => {
     if (nameDraft !== projectName) setProjectName(nameDraft);
   };

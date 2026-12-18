@@ -241,6 +241,7 @@ describe('generatePdf — guillotine cut sequence', () => {
     expect(textCalls).toContain('2');
     expect(textCalls.some(t => t.startsWith('Blue dashed lines: cut sequence'))).toBe(true);
     expect(dashCalls).toEqual([2, 0]);
+    expect(lineCalls).toBeGreaterThanOrEqual(2);
   });
 
   it('leaves cut lines off the all-on-one-page overview', async () => {
