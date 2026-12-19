@@ -57,7 +57,7 @@ export function LayoutViewer() {
   return (
     <div className="flex flex-col gap-3">
       {/* Sheet navigation */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex items-center gap-2">
           <button
             disabled={idx === 0}
@@ -68,7 +68,7 @@ export function LayoutViewer() {
           >
             <ChevronLeft size={16} />
           </button>
-          <span className="text-sm font-medium font-mono tabular-nums">
+          <span className="text-sm font-medium font-mono tabular-nums whitespace-nowrap">
             {t.sheetCounter(idx + 1, layout.sheets.length)}
             {material && materials.length > 1 && <span className="text-muted font-normal font-sans"> — {material.name}</span>}
             {sheet.sourceOffcutId && (
@@ -126,7 +126,7 @@ export function LayoutViewer() {
           </button>
         )}
 
-        <span className={`text-sm font-medium font-mono tabular-nums ${sheet.wastePercent > 30 ? 'text-danger' : sheet.wastePercent > 15 ? 'text-warn' : 'text-good'}`}>
+        <span className={`text-sm font-medium font-mono tabular-nums whitespace-nowrap ${sheet.wastePercent > 30 ? 'text-danger' : sheet.wastePercent > 15 ? 'text-warn' : 'text-good'}`}>
           {t.wastePercentOnSheet(sheet.wastePercent)}
         </span>
       </div>

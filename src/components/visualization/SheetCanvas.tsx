@@ -286,17 +286,20 @@ function RulerBottom({ sheetWidth, canvasH, scale, color }: { sheetWidth: number
   const tickInterval = gridIntervalMm(sheetWidth); // mm
   const ticks: number[] = [];
   for (let mm = 0; mm <= sheetWidth; mm += tickInterval) ticks.push(mm);
+  // On a narrow canvas (phones) the labels of neighbouring ticks overlapped; label only every
+  // n-th tick so labels stay at least ~34 px apart. Tick marks themselves are all kept.
+  const labelEvery = Math.max(1, Math.ceil(34 / (tickInterval * scale)));
 
   return (
     <>
-      {ticks.map(mm => (
+      {ticks.map((mm, i) => (
         <Group key={mm}>
           <Line
             points={[mm * scale, canvasH - 14, mm * scale, canvasH]}
             stroke={color}
             strokeWidth={1}
           />
-          <Text
+          {i % labelEvery === 0 && <Text
             x={mm * scale - 15}
             y={canvasH - 12}
             width={30}
@@ -305,7 +308,7 @@ function RulerBottom({ sheetWidth, canvasH, scale, color }: { sheetWidth: number
             fontSize={9}
             fill={color}
             align="center"
-          />
+          />}
         </Group>
       ))}
     </>
