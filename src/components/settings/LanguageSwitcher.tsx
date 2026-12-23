@@ -25,7 +25,7 @@ export function LanguageSwitcher() {
           key={l}
           onClick={() => setLanguage(l)}
           aria-pressed={language === l}
-          className={`px-2.5 py-1 text-sm font-mono rounded transition-colors ${language === l ? 'bg-accent text-accent-ink' : 'text-muted hover:bg-surface-2'}`}
+          className={`px-2.5 py-1 pointer-coarse:py-2 text-sm font-mono rounded transition-colors ${language === l ? 'bg-accent text-accent-ink' : 'text-muted hover:bg-surface-2'}`}
         >
           {LABELS[l]}
         </button>

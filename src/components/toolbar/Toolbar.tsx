@@ -137,7 +137,7 @@ export function Toolbar() {
   };
 
   return (
-    <header className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 border-b border-line bg-surface">
+    <header className="relative flex flex-wrap items-center gap-x-3 gap-y-2 pointer-coarse:gap-y-4 px-4 py-2.5 border-b border-line bg-surface">
       {/* Logo */}
       <div className="flex items-center gap-2 mr-2">
         <CutMark />
@@ -161,7 +161,7 @@ export function Toolbar() {
       </div>
 
       {/* Undo/Redo */}
-      <div className="flex gap-1">
+      <div className="flex gap-1 pointer-coarse:gap-3">
         <button
           onClick={() => undo()}
           disabled={pastStates.length === 0}
@@ -220,23 +220,24 @@ export function Toolbar() {
         <FileDown size={15} />
       </button>
 
-      {/* PDF */}
-      <div className="relative" ref={pdfPopoverRef}>
+      {/* PDF. On phones the toolbar wraps and the button can end up near the
+          left edge, so the popover hangs off the header there instead. */}
+      <div className="md:relative" ref={pdfPopoverRef}>
         <button
           onClick={() => setShowPdfOpts(v => !v)}
           disabled={!layout || layout.sheets.length === 0}
           aria-expanded={showPdfOpts}
-          className="flex items-center gap-1 px-3 py-1 rounded-md bg-accent text-accent-ink text-xs font-semibold tracking-wide hover:brightness-105 disabled:opacity-40 transition"
+          className="tap flex items-center gap-1 px-3 py-1 rounded-md bg-accent text-accent-ink text-xs font-semibold tracking-wide hover:brightness-105 disabled:opacity-40 transition"
         >
           {t.pdfButton}
         </button>
         {showPdfOpts && (
-          <div className="absolute right-0 top-9 z-10 bg-surface border border-line rounded-lg shadow-lg p-3 w-52 space-y-2">
+          <div className="absolute right-4 top-full md:right-0 md:top-9 z-10 bg-surface border border-line rounded-lg shadow-lg p-3 w-52 space-y-2">
             <label className="flex items-center gap-2 text-sm cursor-pointer">
               <input type="checkbox" checked={pdfAllOnOne} onChange={e => setPdfAllOnOne(e.target.checked)} />
               {t.allSheetsOnOnePage}
             </label>
-            <button onClick={handlePdf} className="w-full rounded-md bg-accent text-accent-ink px-3 py-1.5 text-sm font-medium hover:brightness-105">
+            <button onClick={handlePdf} className="w-full rounded-md bg-accent text-accent-ink px-3 py-1.5 pointer-coarse:py-2.5 text-sm font-medium hover:brightness-105">
               {t.downloadPdf}
             </button>
           </div>

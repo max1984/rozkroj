@@ -44,7 +44,7 @@ export function OffcutStock() {
         <h2 className="text-sm font-semibold text-ink">{t.offcutStockHeading}</h2>
         {newOffcutsFromLayout.length > 0 && (
           <button
-            className="text-xs text-accent hover:underline flex items-center gap-1"
+            className="tap text-xs text-accent hover:underline flex items-center gap-1"
             onClick={() => addOffcuts(newOffcutsFromLayout.map(r => ({ materialId: r.materialId, width: r.width, height: r.height })))}
             title={t.saveOffcutsTitle}
           >
@@ -66,7 +66,7 @@ export function OffcutStock() {
               {format(oc.width)} × {format(oc.height)}
               {materials.length > 1 && <span className="text-muted font-sans"> · {materialName(oc.materialId)}</span>}
             </span>
-            <button onClick={() => removeOffcut(oc.id)} className="text-muted hover:text-danger" title={t.removeOffcutTitle} aria-label={t.removeOffcutTitle}>
+            <button onClick={() => removeOffcut(oc.id)} className="tap pointer-coarse:p-2 text-muted hover:text-danger" title={t.removeOffcutTitle} aria-label={t.removeOffcutTitle}>
               <Trash2 size={12} />
             </button>
           </div>

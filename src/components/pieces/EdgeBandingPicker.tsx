@@ -35,7 +35,7 @@ export function EdgeBandingPicker({ value, onChange }: Props) {
             aria-label={edge.label}
             aria-pressed={value[edge.key]}
             onClick={() => toggle(edge.key)}
-            className={`absolute rounded-full transition-colors ${edge.className} ${
+            className={`tap absolute rounded-full transition-colors ${edge.className} ${
               value[edge.key] ? 'bg-accent' : 'bg-surface-2 hover:bg-line'
             }`}
           />

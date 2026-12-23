@@ -56,14 +56,14 @@ export function PieceList() {
             </span>
           )}
         </h2>
-        <div className="flex gap-1">
-          <label className="icon-btn !p-1 cursor-pointer" title={t.importCsvTitle} aria-label={t.importCsvTitle}>
+        <div className="flex gap-1 pointer-coarse:gap-4">
+          <label className="icon-btn [--tap-x:-8px] !p-1 cursor-pointer" title={t.importCsvTitle} aria-label={t.importCsvTitle}>
             <Upload size={14} />
             <input type="file" accept=".csv" className="hidden" onChange={handleCsvImport} />
           </label>
           <button
             onClick={() => setAdding(true)}
-            className="icon-btn !p-1"
+            className="icon-btn [--tap-x:-8px] !p-1"
             title={t.addPieceTitle}
             aria-label={t.addPieceTitle}
           >
@@ -81,7 +81,7 @@ export function PieceList() {
       {pieces.length === 0 && !adding && (
         <div className="text-center py-8 text-sm text-muted">
           {t.noPiecesYet}<br />
-          <button onClick={() => setAdding(true)} className="text-accent hover:underline mt-1">{t.addFirstPiece}</button>
+          <button onClick={() => setAdding(true)} className="tap text-accent hover:underline mt-1">{t.addFirstPiece}</button>
         </div>
       )}
 

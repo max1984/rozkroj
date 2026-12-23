@@ -281,7 +281,7 @@ function MaterialRow({
             {removable && (
               <button
                 onClick={onRemove}
-                className="p-1 rounded-md hover:bg-danger-soft text-muted hover:text-danger"
+                className="tap p-1 pointer-coarse:p-2 rounded-md hover:bg-danger-soft text-muted hover:text-danger"
                 title={t.removeMaterialTitle}
                 aria-label={t.removeMaterialTitle}
               >

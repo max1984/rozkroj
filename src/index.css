@@ -73,6 +73,22 @@
     @apply p-1.5 rounded-md hover:bg-surface-2 text-muted transition-colors disabled:opacity-30;
   }
 
+  /* Small icons keep their size on phones, but a finger gets a larger area to
+     hit. Neighbours need a gap of twice --tap-x, or their areas overlap. */
+  @media (pointer: coarse) {
+    .icon-btn,
+    .tap {
+      position: relative;
+    }
+
+    .icon-btn::after,
+    .tap::after {
+      content: '';
+      position: absolute;
+      inset: -8px var(--tap-x, -6px);
+    }
+  }
+
   .btn-accent {
     @apply rounded-md bg-accent text-accent-ink font-medium hover:brightness-105 transition disabled:opacity-40;
   }

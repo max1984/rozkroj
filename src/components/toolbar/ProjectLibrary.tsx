@@ -27,20 +27,20 @@ export function ProjectLibrary() {
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 bg-black/40 z-40" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-[420px] max-h-[70vh] flex flex-col rounded-lg bg-surface border border-line shadow-xl">
+        <Dialog.Content className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-[min(420px,calc(100vw-1.5rem))] max-h-[85dvh] md:max-h-[70vh] flex flex-col rounded-lg bg-surface border border-line shadow-xl">
           <div className="flex items-center justify-between px-4 py-3 border-b border-line">
             <Dialog.Title className="text-sm font-semibold text-ink">{t.projectsHeading}</Dialog.Title>
             <Dialog.Close asChild>
-              <button className="p-1 rounded-md hover:bg-surface-2 text-muted" title={t.closeDialogTitle} aria-label={t.closeDialogTitle}>
+              <button className="tap p-1 rounded-md hover:bg-surface-2 text-muted" title={t.closeDialogTitle} aria-label={t.closeDialogTitle}>
                 <X size={15} />
               </button>
             </Dialog.Close>
           </div>
 
-          <div className="flex gap-2 px-4 py-2 border-b border-line">
+          <div className="flex flex-wrap gap-2 px-4 py-2 border-b border-line">
             <button
               onClick={() => { saveProject(); refresh(); }}
-              className="flex-1 btn-accent px-2.5 py-1.5 text-xs"
+              className="flex-1 basis-full sm:basis-0 btn-accent px-2.5 py-1.5 pointer-coarse:py-2.5 text-xs"
             >
               {t.saveCurrent}
             </button>
@@ -54,7 +54,7 @@ export function ProjectLibrary() {
                 if (!newProject()) return;
                 refresh(); setOpen(false);
               }}
-              className="flex items-center gap-1 rounded-md border border-line px-2.5 py-1.5 text-xs hover:bg-surface-2"
+              className="flex flex-1 sm:flex-none items-center justify-center gap-1 rounded-md border border-line px-2.5 py-1.5 pointer-coarse:py-2.5 text-xs hover:bg-surface-2"
             >
               <Plus size={13} /> {t.newProject}
             </button>
@@ -69,7 +69,7 @@ export function ProjectLibrary() {
                 if (!duplicateProject()) return;
                 refresh(); setOpen(false);
               }}
-              className="flex items-center gap-1 rounded-md border border-line px-2.5 py-1.5 text-xs hover:bg-surface-2"
+              className="flex flex-1 sm:flex-none items-center justify-center gap-1 rounded-md border border-line px-2.5 py-1.5 pointer-coarse:py-2.5 text-xs hover:bg-surface-2"
             >
               <Copy size={13} /> {t.duplicateProject}
             </button>
@@ -102,7 +102,7 @@ export function ProjectLibrary() {
                       deleteProjectById(entry.id);
                       refresh();
                     }}
-                    className="p-1 rounded-md hover:bg-danger-soft text-muted hover:text-danger"
+                    className="tap p-1 pointer-coarse:p-2 rounded-md hover:bg-danger-soft text-muted hover:text-danger"
                     title={t.deleteProjectTitle}
                     aria-label={t.deleteProjectTitle}
                   >

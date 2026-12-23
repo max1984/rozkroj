@@ -97,7 +97,7 @@ export function PieceRow({ piece }: Props) {
       </div>
       <button
         onClick={e => { e.stopPropagation(); setEditing(true); }}
-        className="p-1 rounded-md hover:bg-surface-2 text-muted"
+        className="tap [--tap-x:-4px] p-1 pointer-coarse:p-2 rounded-md hover:bg-surface-2 text-muted"
         title={t.editPieceTitle}
         aria-label={t.editPieceTitle}
       >
@@ -105,7 +105,7 @@ export function PieceRow({ piece }: Props) {
       </button>
       <button
         onClick={e => { e.stopPropagation(); duplicatePiece(piece.id); }}
-        className="p-1 rounded-md hover:bg-surface-2 text-muted"
+        className="tap [--tap-x:-4px] p-1 pointer-coarse:p-2 rounded-md hover:bg-surface-2 text-muted"
         title={t.duplicatePieceTitle}
         aria-label={t.duplicatePieceTitle}
       >
@@ -113,7 +113,7 @@ export function PieceRow({ piece }: Props) {
       </button>
       <button
         onClick={e => { e.stopPropagation(); removePiece(piece.id); }}
-        className="p-1 rounded-md hover:bg-danger-soft text-muted hover:text-danger"
+        className="tap [--tap-x:-4px] p-1 pointer-coarse:p-2 rounded-md hover:bg-danger-soft text-muted hover:text-danger"
         title={t.deletePieceTitle}
         aria-label={t.deletePieceTitle}
       >

@@ -86,7 +86,7 @@ export function LayoutViewer() {
           </button>
         </div>
 
-        <div className="flex items-center gap-1" role="group" aria-label={t.zoomFit}>
+        <div className="flex items-center gap-1 pointer-coarse:gap-3" role="group" aria-label={t.zoomFit}>
           <button
             disabled={zoomIdx === 0}
             onClick={() => setZoomIdx(zoomIdx - 1)}
@@ -99,7 +99,7 @@ export function LayoutViewer() {
           <button
             disabled={zoomIdx === 0}
             onClick={() => setZoomIdx(0)}
-            className="text-xs font-mono tabular-nums px-1.5 py-0.5 rounded hover:bg-accent-soft disabled:hover:bg-transparent min-w-[3.5rem]"
+            className="tap text-xs font-mono tabular-nums px-1.5 py-0.5 rounded hover:bg-accent-soft disabled:hover:bg-transparent min-w-[3.5rem]"
             title={t.zoomFit}
           >
             {zoomIdx === 0 ? t.zoomFit : `${Math.round(zoom * 100)}%`}
@@ -119,7 +119,7 @@ export function LayoutViewer() {
           <button
             onClick={() => setShowCuts(v => !v)}
             aria-pressed={showCuts}
-            className={`flex items-center gap-1 text-xs px-2 py-0.5 rounded border ${showCuts ? 'bg-accent-soft border-accent' : 'border-line hover:bg-accent-soft'}`}
+            className={`tap flex items-center gap-1 text-xs px-2 py-0.5 rounded border ${showCuts ? 'bg-accent-soft border-accent' : 'border-line hover:bg-accent-soft'}`}
           >
             <Scissors size={14} />
             {t.showCuts}

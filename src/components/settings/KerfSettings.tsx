@@ -18,7 +18,7 @@ export function KerfSettings() {
           onClick={() => setSettings({ freshEdge: !settings.freshEdge })}
           aria-label={t.freshEdgeLabel}
           aria-pressed={settings.freshEdge}
-          className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${settings.freshEdge ? 'bg-accent' : 'bg-surface-2'}`}
+          className={`tap relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${settings.freshEdge ? 'bg-accent' : 'bg-surface-2'}`}
         >
           <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-surface transition-transform ${settings.freshEdge ? 'translate-x-4' : 'translate-x-1'}`} />
         </button>
