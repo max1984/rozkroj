@@ -7,7 +7,8 @@ import { useUnitDisplay } from '../../hooks/useUnitDisplay';
 import { useTranslation } from '../../hooks/useTranslation';
 import { mapEdgeBandingForRotation } from '../../utils/edgeBanding';
 import { gridIntervalMm } from '../../utils/canvasGrid';
-import { effectiveGrain, pieceDimsLabel } from '../../utils/pieceLabels';
+import { effectiveGrain, fitMonoFontSize, pieceDimsLabel } from '../../utils/pieceLabels';
+import { isHover } from '../../utils/pointer';
 
 interface Props {
   sheet: SheetLayout;
@@ -27,6 +28,13 @@ const PALETTE = {
   dark: { sheetBg: '#1a2224', grid: '#263032', waste: 'rgba(239,107,92,0.1)', wasteStroke: 'rgba(239,107,92,0.32)', ruler: '#8ea3a5', highlight: '#ff7c3e', banding: '#ff7c3e', cut: '#60a5fa' },
 };
 
+// Input on the canvas:
+// - Handlers are pointer events. Konva's `click` is mouse-only and its `tap` also fires at the
+//   end of a scroll; a pointer that starts scrolling is cancelled, so it never clicks.
+// - Interactive shapes set preventDefault={false}. Konva otherwise cancels every touchstart that
+//   lands on a listening shape, and a zoomed sheet could not be panned with a finger. Konva reads
+//   it from the shape that was hit, so setting it on a Group has no effect.
+// - Decorations (grid, ruler, labels, banding) don't listen, so they can't swallow a tap.
 export function SheetCanvas({ sheet, sheetWidth, sheetHeight, zoom = 1, showCuts = false }: Props) {
   const pieces = useStore(s => s.pieces);
   const selectedPieceId = useStore(s => s.selectedPieceId);
@@ -67,15 +75,16 @@ export function SheetCanvas({ sheet, sheetWidth, sheetHeight, zoom = 1, showCuts
               a selection made by clicking a piece except clicking that same piece again. */}
           <Rect
             x={0} y={0} width={canvasW} height={canvasH} fill={c.sheetBg}
-            onClick={() => setSelectedPieceId(null)}
+            preventDefault={false}
+            onPointerClick={() => setSelectedPieceId(null)}
           />
 
           {/* Blueprint grid */}
           {Array.from({ length: Math.floor(sheetWidth / gridStep) + 1 }, (_, i) => i * gridStep).map(mm => (
-            <Line key={`gx-${mm}`} points={[mm * scale, 0, mm * scale, canvasH]} stroke={c.grid} strokeWidth={1} />
+            <Line key={`gx-${mm}`} points={[mm * scale, 0, mm * scale, canvasH]} stroke={c.grid} strokeWidth={1} listening={false} />
           ))}
           {Array.from({ length: Math.floor(sheetHeight / gridStep) + 1 }, (_, i) => i * gridStep).map(mm => (
-            <Line key={`gy-${mm}`} points={[0, mm * scale, canvasW, mm * scale]} stroke={c.grid} strokeWidth={1} />
+            <Line key={`gy-${mm}`} points={[0, mm * scale, canvasW, mm * scale]} stroke={c.grid} strokeWidth={1} listening={false} />
           ))}
 
           {/* Waste areas (free rects) — click one to save it to offcut stock */}
@@ -145,7 +154,7 @@ export function SheetCanvas({ sheet, sheetWidth, sheetHeight, zoom = 1, showCuts
   );
 }
 
-function setCursor(e: KonvaEventObject<MouseEvent>, cursor: string) {
+function setCursor(e: KonvaEventObject<PointerEvent>, cursor: string) {
   const container = e.target.getStage?.()?.container();
   if (container) container.style.cursor = cursor;
 }
@@ -160,15 +169,19 @@ function FreeRectShape({ index, fr, scale, hovered, label, fill, stroke, textCol
   return (
     <Group
       name={`offcut-${index}`}
-      onClick={() => onSave(label)}
-      onMouseEnter={(e: KonvaEventObject<MouseEvent>) => { onHover(index); setCursor(e, 'pointer'); }}
-      onMouseLeave={(e: KonvaEventObject<MouseEvent>) => { onHover(null); setCursor(e, 'default'); }}
+      onPointerClick={() => onSave(label)}
+      onPointerEnter={(e: KonvaEventObject<PointerEvent>) => {
+        if (!isHover(e.evt)) return;
+        onHover(index);
+        setCursor(e, 'pointer');
+      }}
+      onPointerLeave={(e: KonvaEventObject<PointerEvent>) => { onHover(null); setCursor(e, 'default'); }}
     >
       <Rect x={fr.x * scale} y={fr.y * scale} width={w} height={h} fill={fill} stroke={stroke}
-        strokeWidth={hovered ? 1.5 : 0.5} dash={[4, 4]} />
+        strokeWidth={hovered ? 1.5 : 0.5} dash={[4, 4]} preventDefault={false} />
       {hovered && w > 60 && h > 14 && (
         <Text x={fr.x * scale + 3} y={fr.y * scale + h / 2 - 5} width={w - 6} text={label}
-          fontSize={10} fontFamily="IBM Plex Mono, monospace" fill={textColor} align="center" ellipsis />
+          fontSize={10} fontFamily="IBM Plex Mono, monospace" fill={textColor} align="center" ellipsis listening={false} />
       )}
     </Group>
   );
@@ -207,17 +220,18 @@ const PlacedPieceShape = memo(function PlacedPieceShape({
   const y = pp.y * scale;
   const w = pp.width * scale;
   const h = pp.height * scale;
-  const fontSize = Math.min(11, w / 5, h / 2);
   const twoLines = w > 40 && h > 30;
   const name = pp.rotated ? `↻ ${def.name}` : def.name;
+  const dims = pieceDimsLabel(pp.width, pp.height, unit);
+  const fontSize = fitMonoFontSize(name, w - 6, Math.min(11, w / 5, h / 2));
   const grain = effectiveGrain(def.grain, pp.rotated);
 
   return (
     <Group
       name={`piece-${pp.definitionId}-${pp.instanceIndex}`}
-      onClick={() => onSelect(isSelected ? null : pp.definitionId)}
-      onMouseEnter={() => onHover(pp.definitionId)}
-      onMouseLeave={() => onHover(null)}
+      onPointerClick={() => onSelect(isSelected ? null : pp.definitionId)}
+      onPointerEnter={(e: KonvaEventObject<PointerEvent>) => { if (isHover(e.evt)) onHover(pp.definitionId); }}
+      onPointerLeave={() => onHover(null)}
     >
       <Rect
         x={x}
@@ -228,6 +242,7 @@ const PlacedPieceShape = memo(function PlacedPieceShape({
         stroke={highlight ? highlightColor : def.color}
         strokeWidth={highlight ? 2 : 1}
         cornerRadius={2}
+        preventDefault={false}
       />
       {grain !== 'none' && <GrainLines grain={grain} x={x} y={y} w={w} h={h} />}
       {w > 30 && h > 16 && (
@@ -239,7 +254,9 @@ const PlacedPieceShape = memo(function PlacedPieceShape({
           fontSize={fontSize}
           fontFamily="IBM Plex Mono, monospace"
           fill="white"
+          wrap="none"
           ellipsis
+          listening={false}
         />
       )}
       {twoLines && (
@@ -247,12 +264,14 @@ const PlacedPieceShape = memo(function PlacedPieceShape({
           x={x + 3}
           y={y + h / 2 + 1}
           width={w - 6}
-          text={pieceDimsLabel(pp.width, pp.height, unit)}
-          fontSize={Math.min(10, fontSize)}
+          text={dims}
+          fontSize={fitMonoFontSize(dims, w - 6, Math.min(10, w / 5, h / 2))}
           fontFamily="IBM Plex Mono, monospace"
           fill="white"
           opacity={0.85}
+          wrap="none"
           ellipsis
+          listening={false}
         />
       )}
       <EdgeBandingOverlay banding={mapEdgeBandingForRotation(def.edgeBanding, pp.rotated)} x={x} y={y} w={w} h={h} color={bandingColor} />
@@ -274,10 +293,10 @@ function GrainLines({ grain, x, y, w, h }: { grain: 'horizontal' | 'vertical'; x
 function EdgeBandingOverlay({ banding, x, y, w, h, color }: { banding: { top: boolean; right: boolean; bottom: boolean; left: boolean }; x: number; y: number; w: number; h: number; color: string }) {
   return (
     <>
-      {banding.top && <Line points={[x, y, x + w, y]} stroke={color} strokeWidth={3} />}
-      {banding.bottom && <Line points={[x, y + h, x + w, y + h]} stroke={color} strokeWidth={3} />}
-      {banding.left && <Line points={[x, y, x, y + h]} stroke={color} strokeWidth={3} />}
-      {banding.right && <Line points={[x + w, y, x + w, y + h]} stroke={color} strokeWidth={3} />}
+      {banding.top && <Line points={[x, y, x + w, y]} stroke={color} strokeWidth={3} listening={false} />}
+      {banding.bottom && <Line points={[x, y + h, x + w, y + h]} stroke={color} strokeWidth={3} listening={false} />}
+      {banding.left && <Line points={[x, y, x, y + h]} stroke={color} strokeWidth={3} listening={false} />}
+      {banding.right && <Line points={[x + w, y, x + w, y + h]} stroke={color} strokeWidth={3} listening={false} />}
     </>
   );
 }
@@ -298,6 +317,7 @@ function RulerBottom({ sheetWidth, canvasH, scale, color }: { sheetWidth: number
             points={[mm * scale, canvasH - 14, mm * scale, canvasH]}
             stroke={color}
             strokeWidth={1}
+            listening={false}
           />
           {i % labelEvery === 0 && <Text
             x={mm * scale - 15}
@@ -308,6 +328,7 @@ function RulerBottom({ sheetWidth, canvasH, scale, color }: { sheetWidth: number
             fontSize={9}
             fill={color}
             align="center"
+            listening={false}
           />}
         </Group>
       ))}

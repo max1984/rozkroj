@@ -12,3 +12,13 @@ export function effectiveGrain(grain: GrainDirection, rotated: boolean): GrainDi
   if (!rotated || grain === 'none') return grain;
   return grain === 'horizontal' ? 'vertical' : 'horizontal';
 }
+
+/** IBM Plex Mono advances 0.6 em per character; the rest is slack for glyphs from a fallback font (↻). */
+const MONO_CHAR_EM = 0.62;
+const MIN_FONT_SIZE = 7;
+
+/** Largest font size, up to `max`, at which a one-line monospace label fits `width`. Below 7 px the label gets an ellipsis instead. */
+export function fitMonoFontSize(text: string, width: number, max: number): number {
+  const fitting = width / (text.length * MONO_CHAR_EM);
+  return Math.min(max, Math.max(MIN_FONT_SIZE, fitting));
+}

@@ -8,33 +8,47 @@ import type { PieceDefinition, SheetLayout } from '../../types';
 // what actually gets (re-)rendered without needing a canvas backend.
 // Group is wrapped in vi.fn so its call count/args reveal exactly which
 // piece(s) React re-rendered for a given state change.
-const { GroupSpy } = vi.hoisted(() => ({
+const { GroupSpy, shapeProps } = vi.hoisted(() => ({
   GroupSpy: vi.fn(
-    ({ name, onClick, onMouseEnter, onMouseLeave, children }: {
+    ({ name, onPointerClick, onPointerEnter, onPointerLeave, children }: {
       name?: string;
-      onClick?: () => void;
-      onMouseEnter?: () => void;
-      onMouseLeave?: () => void;
+      onPointerClick?: () => void;
+      onPointerEnter?: (e: unknown) => void;
+      onPointerLeave?: (e: unknown) => void;
       children?: React.ReactNode;
     }) => (
-      <div data-testid={name} onClick={onClick} onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave}>
+      <div
+        data-testid={name}
+        onClick={onPointerClick}
+        onPointerEnter={e => onPointerEnter?.({ evt: e.nativeEvent, target: {} })}
+        onPointerLeave={e => onPointerLeave?.({ evt: e.nativeEvent, target: {} })}
+      >
         {children}
       </div>
     )
   ),
+  shapeProps: [] as { type: string; listening?: boolean; preventDefault?: boolean }[],
 }));
 
 vi.mock('react-konva', () => ({
   Stage: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
   Layer: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
   Group: GroupSpy,
-  // Only the sheet background Rect takes an onClick (the deselect-on-empty-space
+  // Only the sheet background Rect takes a click handler (the deselect-on-empty-space
   // target) — render it as a clickable div so that path is testable too, while the
-  // waste-overlay/piece-fill Rects (no onClick) stay rendered as nothing, as before.
-  Rect: ({ onClick }: { onClick?: () => void }) =>
-    onClick ? <div data-testid="sheet-background" onClick={onClick} /> : null,
-  Text: ({ text }: { text?: string }) => (text ? <span>{text}</span> : null),
-  Line: () => null,
+  // waste-overlay/piece-fill Rects (no handler) stay rendered as nothing, as before.
+  Rect: ({ onPointerClick, ...props }: { onPointerClick?: () => void; preventDefault?: boolean }) => {
+    shapeProps.push({ type: 'Rect', ...props });
+    return onPointerClick ? <div data-testid="sheet-background" onClick={onPointerClick} /> : null;
+  },
+  Text: ({ text, ...props }: { text?: string }) => {
+    shapeProps.push({ type: 'Text', ...props });
+    return text ? <span>{text}</span> : null;
+  },
+  Line: (props: object) => {
+    shapeProps.push({ type: 'Line', ...props });
+    return null;
+  },
 }));
 
 // A real (not mocked-out) zustand store, so setSelectedPieceId/setHoveredPieceId
@@ -91,6 +105,7 @@ function sheetWith(pieces: PieceDefinition[]): SheetLayout {
 beforeEach(() => {
   useStore.setState({ pieces: [], selectedPieceId: null, hoveredPieceId: null, darkMode: false });
   GroupSpy.mockClear();
+  shapeProps.length = 0;
 });
 
 afterEach(() => {
@@ -105,7 +120,7 @@ describe('SheetCanvas', () => {
     render(<SheetCanvas sheet={sheet} sheetWidth={sheet.width} sheetHeight={sheet.height} />);
 
     GroupSpy.mockClear();
-    fireEvent.mouseEnter(screen.getByTestId('piece-p1-0'));
+    fireEvent.pointerEnter(screen.getByTestId('piece-p1-0'));
 
     const pieceCallNames = GroupSpy.mock.calls
       .map(call => (call[0] as { name?: string }).name)
@@ -123,10 +138,10 @@ describe('SheetCanvas', () => {
     const sheet = sheetWith(pieces);
     render(<SheetCanvas sheet={sheet} sheetWidth={sheet.width} sheetHeight={sheet.height} />);
 
-    fireEvent.mouseEnter(screen.getByTestId('piece-p1-0'));
+    fireEvent.pointerEnter(screen.getByTestId('piece-p1-0'));
     expect(useStore.getState().hoveredPieceId).toBe('p1');
 
-    fireEvent.mouseLeave(screen.getByTestId('piece-p1-0'));
+    fireEvent.pointerLeave(screen.getByTestId('piece-p1-0'));
     expect(useStore.getState().hoveredPieceId).toBeNull();
 
     fireEvent.click(screen.getByTestId('piece-p2-1'));
@@ -143,6 +158,35 @@ describe('SheetCanvas', () => {
     expect(useStore.getState().selectedPieceId).toBeNull();
   });
 
+  describe('touch', () => {
+    it('does not leave a piece or a free area highlighted after a tap', () => {
+      const pieces = [piece('p1', '#4e79a7')];
+      useStore.setState({ pieces });
+      const sheet = { ...sheetWith(pieces), freeRects: [{ x: 600, y: 0, width: 812, height: 400 }] };
+      render(<SheetCanvas sheet={sheet} sheetWidth={sheet.width} sheetHeight={sheet.height} />);
+
+      fireEvent.pointerEnter(screen.getByTestId('piece-p1-0'), { pointerType: 'touch' });
+      expect(useStore.getState().hoveredPieceId).toBeNull();
+      fireEvent.pointerEnter(screen.getByTestId('offcut-0'), { pointerType: 'touch' });
+      expect(screen.queryByText(/Save as offcut:/)).toBeNull();
+    });
+
+    it('never blocks finger scrolling: every shape either ignores input or allows the default action', () => {
+      const banded = { ...piece('p1', '#4e79a7'), edgeBanding: { top: true, right: true, bottom: true, left: true } };
+      useStore.setState({ pieces: [banded] });
+      const base = sheetWith([banded]);
+      const sheet: SheetLayout = {
+        ...base,
+        placedPieces: [{ ...base.placedPieces[0], width: 720, height: 400 }],
+        freeRects: [{ x: 800, y: 0, width: 812, height: 400 }],
+      };
+      render(<SheetCanvas sheet={sheet} sheetWidth={sheet.width} sheetHeight={sheet.height} />);
+
+      expect(shapeProps.filter(s => s.listening !== false && s.preventDefault !== false)).toEqual([]);
+      expect(shapeProps.filter(s => s.type === 'Rect').every(s => s.preventDefault === false)).toBe(true);
+    });
+  });
+
   describe('saving a free area as an offcut', () => {
     const sheetWithFree = (): SheetLayout => ({
       ...sheetWith([]),
@@ -156,7 +200,7 @@ describe('SheetCanvas', () => {
       const sheet = sheetWithFree();
       render(<SheetCanvas sheet={sheet} sheetWidth={sheet.width} sheetHeight={sheet.height} />);
 
-      fireEvent.mouseEnter(screen.getByTestId('offcut-0'));
+      fireEvent.pointerEnter(screen.getByTestId('offcut-0'));
       const label = screen.getByText(/Save as offcut:/).textContent!;
       expect(label).toContain('812');
       expect(label).toContain('400');
@@ -182,8 +226,8 @@ describe('SheetCanvas', () => {
     it('hides the label again when the pointer leaves', () => {
       const sheet = sheetWithFree();
       render(<SheetCanvas sheet={sheet} sheetWidth={sheet.width} sheetHeight={sheet.height} />);
-      fireEvent.mouseEnter(screen.getByTestId('offcut-0'));
-      fireEvent.mouseLeave(screen.getByTestId('offcut-0'));
+      fireEvent.pointerEnter(screen.getByTestId('offcut-0'));
+      fireEvent.pointerLeave(screen.getByTestId('offcut-0'));
       expect(screen.queryByText(/Save as offcut:/)).toBeNull();
     });
   });

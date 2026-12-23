@@ -102,13 +102,20 @@ describe('PieceRow', () => {
     }
   );
 
-  it('sets and clears the hovered piece id on mouse enter/leave', () => {
+  it('sets and clears the hovered piece id when a mouse enters/leaves', () => {
     const { container } = render(<PieceRow piece={piece()} />);
     const row = container.firstElementChild!;
-    fireEvent.mouseEnter(row);
+    fireEvent.pointerEnter(row, { pointerType: 'mouse' });
     expect(setHoveredPieceId).toHaveBeenCalledWith('p1');
-    fireEvent.mouseLeave(row);
+    fireEvent.pointerLeave(row, { pointerType: 'mouse' });
     expect(setHoveredPieceId).toHaveBeenCalledWith(null);
+  });
+
+  it('does not mark the piece as hovered when it is touched', () => {
+    setHoveredPieceId.mockClear();
+    const { container } = render(<PieceRow piece={piece()} />);
+    fireEvent.pointerEnter(container.firstElementChild!, { pointerType: 'touch' });
+    expect(setHoveredPieceId).not.toHaveBeenCalled();
   });
 
   it('removes the piece without triggering row selection', () => {

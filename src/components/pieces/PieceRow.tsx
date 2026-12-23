@@ -5,6 +5,7 @@ import { useUnitDisplay } from '../../hooks/useUnitDisplay';
 import type { PieceDefinition } from '../../types';
 import { PieceForm } from './PieceForm';
 import { edgeCount } from '../../utils/edgeBanding';
+import { isHover } from '../../utils/pointer';
 import { useTranslation } from '../../hooks/useTranslation';
 
 interface Props {
@@ -75,8 +76,8 @@ export function PieceRow({ piece }: Props) {
           toggleSelected();
         }
       }}
-      onMouseEnter={() => setHoveredPieceId(piece.id)}
-      onMouseLeave={() => setHoveredPieceId(null)}
+      onPointerEnter={e => { if (isHover(e)) setHoveredPieceId(piece.id); }}
+      onPointerLeave={() => setHoveredPieceId(null)}
     >
       <GripVertical size={14} className="text-muted flex-shrink-0" />
       <div
