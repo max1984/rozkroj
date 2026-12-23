@@ -162,6 +162,7 @@ export function PieceForm({ editing, onClose }: Props) {
             id={`${formId}-width`}
             required
             type="number"
+            inputMode="decimal"
             min="1"
             step="any"
             className="field font-mono tabular-nums"
@@ -175,6 +176,7 @@ export function PieceForm({ editing, onClose }: Props) {
             id={`${formId}-height`}
             required
             type="number"
+            inputMode="decimal"
             min="1"
             step="any"
             className="field font-mono tabular-nums"
@@ -188,6 +190,7 @@ export function PieceForm({ editing, onClose }: Props) {
             id={`${formId}-qty`}
             required
             type="number"
+            inputMode="numeric"
             min="1"
             max={MAX_PIECE_QUANTITY}
             className="field font-mono tabular-nums"

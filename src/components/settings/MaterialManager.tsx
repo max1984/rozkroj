@@ -181,6 +181,7 @@ function MaterialRow({
               <input
                 key={`w-${unit}-${material.size.width}`}
                 type="number"
+                inputMode="decimal"
                 className="field"
                 placeholder={t.widthWithUnit(unit)}
                 aria-label={t.widthWithUnit(unit)}
@@ -215,6 +216,7 @@ function MaterialRow({
               <input
                 key={`h-${unit}-${material.size.height}`}
                 type="number"
+                inputMode="decimal"
                 className="field"
                 placeholder={t.heightWithUnit(unit)}
                 aria-label={t.heightWithUnit(unit)}
@@ -259,6 +261,7 @@ function MaterialRow({
               key={`price-${material.pricePerSheet}`}
               id={`${id}-price`}
               type="number"
+              inputMode="decimal"
               min="0"
               step="0.01"
               className="field"

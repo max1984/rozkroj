@@ -65,6 +65,8 @@
 @layer components {
   .field {
     @apply w-full rounded-md border border-line bg-surface px-2 py-1.5 text-sm text-ink;
+    /* iOS zooms the page in when a field under 16 px gets focus. */
+    @apply pointer-coarse:text-base;
   }
 
   .icon-btn {

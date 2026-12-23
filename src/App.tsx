@@ -62,7 +62,7 @@ export default function App() {
   }, []);
 
   return (
-    <div className="flex flex-col h-screen bg-bg text-ink">
+    <div className="flex flex-col h-dvh bg-bg text-ink">
       <Toolbar />
       <div className="md:hidden flex border-b border-line bg-surface" role="tablist" aria-label={t.mobileTabsLabel}>
         {(['settings', 'layout'] as const).map(tab => (

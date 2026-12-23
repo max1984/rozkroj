@@ -47,6 +47,7 @@ export function KerfSettings() {
             key={`${id}-trim-${unit}-${settings.freshEdgeTrim}`}
             id={`${id}-trim`}
             type="number"
+            inputMode="decimal"
             min="0"
             className="field font-mono tabular-nums"
             defaultValue={inputValue(settings.freshEdgeTrim)}
@@ -70,6 +71,7 @@ export function KerfSettings() {
           key={`${id}-kerf-${unit}-${settings.sawKerf}`}
           id={`${id}-kerf`}
           type="number"
+          inputMode="decimal"
           min="0"
           step="0.5"
           className="field font-mono tabular-nums"

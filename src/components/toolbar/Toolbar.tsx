@@ -142,7 +142,7 @@ export function Toolbar() {
       <div className="flex items-center gap-2 mr-2">
         <CutMark />
         <input
-          className="w-36 md:w-auto min-w-0 font-semibold text-ink bg-transparent border-none outline-none focus:ring-1 focus:ring-accent rounded-sm px-1 text-sm"
+          className="w-36 md:w-auto min-w-0 font-semibold text-ink bg-transparent border-none outline-none focus:ring-1 focus:ring-accent rounded-sm px-1 text-sm pointer-coarse:text-base"
           value={nameDraft}
           onChange={e => setNameDraft(e.target.value)}
           onBlur={commitName}
