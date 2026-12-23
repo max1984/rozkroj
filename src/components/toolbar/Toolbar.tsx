@@ -18,7 +18,7 @@ function CutMark() {
 }
 
 export function Toolbar() {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const projectName = useStore(s => s.projectName);
   const setProjectName = useStore(s => s.setProjectName);
   const hasUnsavedChanges = useStore(s => s.hasUnsavedChanges);
@@ -213,7 +213,7 @@ export function Toolbar() {
 
       {/* CSV Export */}
       <button
-        onClick={() => exportCsv(pieces, materials, unit)}
+        onClick={() => exportCsv(pieces, materials, unit, language)}
         disabled={pieces.length === 0}
         className="icon-btn"
         title={t.exportCsvTitle}

@@ -201,7 +201,7 @@ describe('Toolbar', () => {
     const csvBtn = screen.getByTitle('Export cut list as CSV') as HTMLButtonElement;
     expect(csvBtn.disabled).toBe(false);
     fireEvent.click(csvBtn);
-    expect(exportCsv).toHaveBeenCalledWith(H.mutable.pieces, H.mutable.materials, 'mm');
+    expect(exportCsv).toHaveBeenCalledWith(H.mutable.pieces, H.mutable.materials, 'mm', 'en');
   });
 
   it('disables the PDF button until a layout with sheets exists', () => {
