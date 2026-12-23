@@ -50,6 +50,7 @@ export const pl: Translations = {
   settingsHeading: 'Ustawienia',
   mobileTabSettings: 'Ustawienia i formatki',
   mobileTabLayout: 'Układ',
+  appHeading: 'Rozkrój płyt',
   mobileTabsLabel: 'Widok',
   unitSwitcherTitle: 'Jednostka',
 

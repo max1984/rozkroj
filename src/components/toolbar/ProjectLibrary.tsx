@@ -93,7 +93,7 @@ export function ProjectLibrary() {
                     }}
                     className="flex-1 min-w-0 text-left"
                   >
-                    <div className="text-sm font-medium truncate">{entry.name}{isActive && <span className="text-accent font-normal"> · {t.currentLabel}</span>}</div>
+                    <div className="text-sm font-medium truncate">{entry.name}{isActive && <span className="text-accent-text font-normal"> · {t.currentLabel}</span>}</div>
                     <div className="text-xs font-mono text-muted">{new Date(entry.updatedAt).toLocaleString()}</div>
                   </button>
                   <button

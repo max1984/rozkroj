@@ -40,6 +40,7 @@ export const de: Translations = {
   settingsHeading: 'Einstellungen',
   mobileTabSettings: 'Einstellungen & Teile',
   mobileTabLayout: 'Zuschnittplan',
+  appHeading: 'Plattenzuschnitt',
   mobileTabsLabel: 'Ansicht',
   unitSwitcherTitle: 'Einheit',
 

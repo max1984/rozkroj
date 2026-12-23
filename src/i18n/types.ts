@@ -43,6 +43,7 @@ export interface Translations {
   settingsHeading: string;
   mobileTabSettings: string;
   mobileTabLayout: string;
+  appHeading: string;
   mobileTabsLabel: string;
   unitSwitcherTitle: string;
 

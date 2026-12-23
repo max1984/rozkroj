@@ -24,7 +24,7 @@ const CANVAS_MAX_W = 700;
 const CANVAS_MAX_H = 500;
 
 const PALETTE = {
-  light: { sheetBg: '#ffffff', grid: '#e3e8e9', waste: 'rgba(179,38,30,0.07)', wasteStroke: 'rgba(179,38,30,0.28)', ruler: '#5c6e70', highlight: '#d6521a', banding: '#d6521a', cut: '#2563eb' },
+  light: { sheetBg: '#ffffff', grid: '#e3e8e9', waste: 'rgba(179,38,30,0.07)', wasteStroke: 'rgba(179,38,30,0.28)', ruler: '#546567', highlight: '#c44813', banding: '#c44813', cut: '#2563eb' },
   dark: { sheetBg: '#1a2224', grid: '#263032', waste: 'rgba(239,107,92,0.1)', wasteStroke: 'rgba(239,107,92,0.32)', ruler: '#8ea3a5', highlight: '#ff7c3e', banding: '#ff7c3e', cut: '#60a5fa' },
 };
 

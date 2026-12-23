@@ -183,8 +183,10 @@ describe('Toolbar', () => {
   });
 
   it('loads a project file on import', () => {
-    const { container } = render(<Toolbar />);
-    const fileInput = container.querySelector('input[type="file"][accept*="json"]')!;
+    render(<Toolbar />);
+    const fileInput = screen.getByLabelText('Import project file');
+    // `hidden` (display: none) would take it out of the Tab order.
+    expect(fileInput.className).toBe('sr-only');
     const file = new File(['{}'], 'proj.rozkroj.json', { type: 'application/json' });
     fireEvent.change(fileInput, { target: { files: [file] } });
     expect(loadFromFile).toHaveBeenCalledWith(file);

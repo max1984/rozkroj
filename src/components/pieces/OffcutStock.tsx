@@ -44,7 +44,7 @@ export function OffcutStock() {
         <h2 className="text-sm font-semibold text-ink">{t.offcutStockHeading}</h2>
         {newOffcutsFromLayout.length > 0 && (
           <button
-            className="tap text-xs text-accent hover:underline flex items-center gap-1"
+            className="tap text-xs text-accent-text hover:underline flex items-center gap-1"
             onClick={() => addOffcuts(newOffcutsFromLayout.map(r => ({ materialId: r.materialId, width: r.width, height: r.height })))}
             title={t.saveOffcutsTitle}
           >

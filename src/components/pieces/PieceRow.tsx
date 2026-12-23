@@ -49,33 +49,7 @@ export function PieceRow({ piece }: Props) {
   return (
     <div
       className={`flex items-center gap-2 p-2 rounded-lg border cursor-pointer transition-colors ${isSelected ? 'border-accent bg-accent-soft' : 'border-line hover:border-muted'}`}
-      role="button"
-      tabIndex={0}
-      aria-pressed={isSelected}
       onClick={toggleSelected}
-      onKeyDown={e => {
-        // The row can't be a real <button> — it contains the edit/duplicate/
-        // delete buttons below, and nesting a button inside a button is
-        // invalid HTML (browsers break the DOM instead of nesting it). This
-        // is the standard role="button" + tabIndex + manual key handling
-        // substitute, so the row stays reachable by Tab and operable via
-        // Enter/Space like a real button, instead of only by mouse click.
-        //
-        // Keydown bubbles, so without this target check, pressing Enter/Space
-        // while focus was on one of the three real <button>s below (Edit/
-        // Duplicate/Delete) ALSO fired here: it toggled the row's selection
-        // instead, and via preventDefault, suppressed that button's own
-        // native Enter/Space-activates-click behavior — so e.g. pressing
-        // Enter on "Delete" with keyboard focus silently did nothing but
-        // toggle selection, never actually deleting the piece. Each button's
-        // onClick already stopPropagation()s the mouse-click equivalent of
-        // this; this is the keydown counterpart.
-        if (e.target !== e.currentTarget) return;
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          toggleSelected();
-        }
-      }}
       onPointerEnter={e => { if (isHover(e)) setHoveredPieceId(piece.id); }}
       onPointerLeave={() => setHoveredPieceId(null)}
     >
@@ -84,17 +58,21 @@ export function PieceRow({ piece }: Props) {
         className="w-3 h-3 rounded-sm flex-shrink-0"
         style={{ backgroundColor: piece.color }}
       />
-      <div className="flex-1 min-w-0">
-        <div className="text-sm font-medium truncate">{piece.name}</div>
-        <div className="text-xs font-mono tabular-nums text-muted">
+      {/* A pointer can hit the whole row; for keyboards and screen readers this
+          is the button (its click bubbles up to the row). The row itself can't
+          have a button role: it contains the three buttons below, and screen
+          readers don't expose controls nested in a button. */}
+      <button type="button" aria-pressed={isSelected} className="flex-1 min-w-0 text-left cursor-pointer">
+        <span className="block text-sm font-medium truncate">{piece.name}</span>
+        <span className="block text-xs font-mono tabular-nums text-muted">
           {format(piece.width)} × {format(piece.height)} × {piece.quantity}
           {material && materials.length > 1 && <span className="ml-1 font-sans">· {material.name}</span>}
           {piece.grain !== 'none' && <span className="ml-1 font-sans text-warn">⟶ {t.grainIndicator}</span>}
-          {edgeCount(piece.edgeBanding) > 0 && <span className="ml-1 font-sans text-accent">▭ {t.edgeIndicator}</span>}
+          {edgeCount(piece.edgeBanding) > 0 && <span className="ml-1 font-sans text-accent-text">▭ {t.edgeIndicator}</span>}
           {unplacedCount > 0 && <span className="ml-1 font-sans text-danger">⚠ {t.pieceUnplacedCount(unplacedCount)}</span>}
           {piece.priority && <span className="ml-1 font-sans text-warn">★</span>}
-        </div>
-      </div>
+        </span>
+      </button>
       <button
         onClick={e => { e.stopPropagation(); setEditing(true); }}
         className="tap [--tap-x:-4px] p-1 pointer-coarse:p-2 rounded-md hover:bg-surface-2 text-muted"

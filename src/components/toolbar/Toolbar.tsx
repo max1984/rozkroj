@@ -138,6 +138,7 @@ export function Toolbar() {
 
   return (
     <header className="relative flex flex-wrap items-center gap-x-3 gap-y-2 pointer-coarse:gap-y-4 px-4 py-2.5 border-b border-line bg-surface">
+      <h1 className="sr-only">{t.appHeading}</h1>
       {/* Logo */}
       <div className="flex items-center gap-2 mr-2">
         <CutMark />
@@ -194,12 +195,13 @@ export function Toolbar() {
       >
         <Save size={15} />
       </button>
-      <label className="icon-btn cursor-pointer" title={t.importProjectFileTitle} aria-label={t.importProjectFileTitle}>
+      <label className="icon-btn relative cursor-pointer" title={t.importProjectFileTitle}>
         <FolderOpen size={15} />
         <input
           type="file"
           accept=".json,.rozkroj.json"
-          className="hidden"
+          aria-label={t.importProjectFileTitle}
+          className="sr-only"
           onChange={e => { const f = e.target.files?.[0]; if (f) loadFromFile(f); e.target.value = ''; }}
         />
       </label>

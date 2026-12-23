@@ -71,36 +71,23 @@ describe('PieceRow', () => {
     expect(setSelectedPieceId).toHaveBeenCalledWith(null);
   });
 
-  it('selects the piece on Enter or Space, and exposes aria-pressed/role=button for keyboard/screen-reader users', () => {
-    const { container, rerender } = render(<PieceRow piece={piece()} />);
-    const row = container.firstElementChild!;
-    expect(row.getAttribute('role')).toBe('button');
-    expect(row.getAttribute('tabindex')).toBe('0');
-    expect(row.getAttribute('aria-pressed')).toBe('false');
-
-    fireEvent.keyDown(row, { key: 'Enter' });
-    expect(setSelectedPieceId).toHaveBeenCalledWith('p1');
+  it('has its own button for keyboards and screen readers, which toggles the selection exactly once', () => {
+    const { rerender } = render(<PieceRow piece={piece()} />);
+    const select = screen.getByRole('button', { name: /Shelf/ });
+    expect(select.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(select);
+    expect(setSelectedPieceId.mock.calls).toEqual([['p1']]);
 
     selectedPieceId = 'p1';
     rerender(<PieceRow piece={piece()} />);
-    expect(container.firstElementChild!.getAttribute('aria-pressed')).toBe('true');
-    fireEvent.keyDown(container.firstElementChild!, { key: ' ' });
-    expect(setSelectedPieceId).toHaveBeenCalledWith(null);
+    expect(select.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it(
-    'regression: does not toggle selection on Enter/Space bubbled up from a child button (Edit/Duplicate/' +
-      'Delete) — those buttons have their own native Enter/Space-activates-click behavior, which this ' +
-      'row-level handler must not hijack just because the keydown bubbles up to it',
-    () => {
-      const { container } = render(<PieceRow piece={piece()} />);
-      const deleteBtn = container.querySelectorAll('button')[2];
-
-      fireEvent.keyDown(deleteBtn, { key: 'Enter', bubbles: true });
-
-      expect(setSelectedPieceId).not.toHaveBeenCalled();
-    }
-  );
+  it('never nests its buttons in another control: screen readers do not expose the inner ones', () => {
+    const { container } = render(<PieceRow piece={piece()} />);
+    expect(screen.getAllByRole('button')).toHaveLength(4);
+    expect(container.querySelector('button button, [role="button"] button')).toBeNull();
+  });
 
   it('sets and clears the hovered piece id when a mouse enters/leaves', () => {
     const { container } = render(<PieceRow piece={piece()} />);
@@ -119,38 +106,24 @@ describe('PieceRow', () => {
   });
 
   it('removes the piece without triggering row selection', () => {
-    const { container } = render(<PieceRow piece={piece()} />);
-    const deleteBtn = container.querySelectorAll('button')[2];
+    render(<PieceRow piece={piece()} />);
+    const deleteBtn = screen.getByLabelText('Delete piece');
     fireEvent.click(deleteBtn);
     expect(removePiece).toHaveBeenCalledWith('p1');
     expect(setSelectedPieceId).not.toHaveBeenCalled();
   });
 
-  it(
-    'regression: pressing Enter/Space while focus is on the Delete button must NOT toggle row ' +
-      "selection — keydown bubbles from that real <button> up to the row's own role=button " +
-      'onKeyDown, which used to fire unconditionally and wrongly toggle selection instead of ' +
-      "letting the button's native Enter/Space-activates-click behavior delete the piece",
-    () => {
-      const { container } = render(<PieceRow piece={piece()} />);
-      const deleteBtn = container.querySelectorAll('button')[2];
-      fireEvent.keyDown(deleteBtn, { key: 'Enter', bubbles: true });
-      fireEvent.keyDown(deleteBtn, { key: ' ', bubbles: true });
-      expect(setSelectedPieceId).not.toHaveBeenCalled();
-    }
-  );
-
   it('duplicates the piece without triggering row selection', () => {
-    const { container } = render(<PieceRow piece={piece()} />);
-    const duplicateBtn = container.querySelectorAll('button')[1];
+    render(<PieceRow piece={piece()} />);
+    const duplicateBtn = screen.getByLabelText('Duplicate piece');
     fireEvent.click(duplicateBtn);
     expect(duplicatePiece).toHaveBeenCalledWith('p1');
     expect(setSelectedPieceId).not.toHaveBeenCalled();
   });
 
   it('switches to edit mode (rendering PieceForm) without triggering row selection', () => {
-    const { container } = render(<PieceRow piece={piece()} />);
-    const editBtn = container.querySelectorAll('button')[0];
+    render(<PieceRow piece={piece()} />);
+    const editBtn = screen.getByLabelText('Edit piece');
     fireEvent.click(editBtn);
     expect(setSelectedPieceId).not.toHaveBeenCalled();
     // PieceForm is now rendered in place of the row, with the piece's values pre-filled.
@@ -158,8 +131,8 @@ describe('PieceRow', () => {
   });
 
   it('returns to the normal row view when the inline edit form is cancelled', () => {
-    const { container } = render(<PieceRow piece={piece()} />);
-    fireEvent.click(container.querySelectorAll('button')[0]);
+    render(<PieceRow piece={piece()} />);
+    fireEvent.click(screen.getByLabelText('Edit piece'));
     expect(screen.getByDisplayValue('600')).toBeTruthy();
 
     fireEvent.click(screen.getByText('Cancel'));

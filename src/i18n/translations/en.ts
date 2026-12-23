@@ -40,6 +40,7 @@ export const en: Translations = {
   settingsHeading: 'Settings',
   mobileTabSettings: 'Settings & pieces',
   mobileTabLayout: 'Layout',
+  appHeading: 'Sheet cutting planner',
   mobileTabsLabel: 'View',
   unitSwitcherTitle: 'Unit',
 
