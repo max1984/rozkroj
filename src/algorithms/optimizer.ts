@@ -1,8 +1,8 @@
 import type { CuttingAlgorithm, PieceDefinition, CuttingSettings, MaterialStock, OffcutItem, SheetSize, LayoutResult, SheetLayout, PlacedPiece, FreeRect, MaterialUsage, CutLine } from '../types';
-import { findBestPlacement, placePiece } from './maxRects';
+import { findBestPlacement, placePiece, type FitRule } from './maxRects';
 import { findGuillotinePlacement, guillotineCuts, placeGuillotine } from './guillotine';
 import { disjointRects } from './disjointRects';
-import { MIN_OFFCUT_AREA } from '../constants/defaults';
+import { MAX_PIECES_FOR_RETRIES, MIN_OFFCUT_AREA, RETRY_WORK, SHUFFLED_TRIES } from '../constants/defaults';
 
 interface PieceInstance {
   definitionId: string;
@@ -27,11 +27,57 @@ function expandPieces(pieces: PieceDefinition[]): PieceInstance[] {
       });
     }
   }
-  // Sort: priority first, then largest area first
-  return instances.sort((a, b) => {
+  return instances;
+}
+
+type PieceOrder = (p: PieceInstance) => number;
+
+const byArea: PieceOrder = p => p.width * p.height;
+const byLongerSide: PieceOrder = p => Math.max(p.width, p.height);
+const byShorterSide: PieceOrder = p => Math.min(p.width, p.height);
+const byWidth: PieceOrder = p => p.width;
+const byHeight: PieceOrder = p => p.height;
+
+/** Biggest first by the given measure; priority pieces always go before all others. */
+function sortInstances(instances: PieceInstance[], order: PieceOrder): PieceInstance[] {
+  // Measured before sorting: a shuffled order draws random numbers on first use, and which pairs a browser
+  // compares first is up to the browser, so drawing in the comparator could give each one its own plan.
+  const size = new Map(instances.map(p => [p, order(p)]));
+  return instances.toSorted((a, b) => {
     if (a.priority !== b.priority) return a.priority ? -1 : 1;
-    return (b.width * b.height) - (a.width * a.height);
+    return size.get(b)! - size.get(a)! || byArea(b) - byArea(a);
   });
+}
+
+interface Strategy {
+  order: PieceOrder;
+  rule: FitRule;
+}
+
+// No single order or fit rule packs every job best, so packMaterial tries these in turn.
+// The first one is the default: another is used only when it really saves a sheet.
+const ORDERS: PieceOrder[] = [byArea, byLongerSide, byShorterSide, byWidth, byHeight];
+const RULES: FitRule[] = ['shortSide', 'longSide', 'area'];
+const STRATEGIES: Strategy[] = RULES.flatMap(rule => ORDERS.map(order => ({ order, rule })));
+
+/**
+ * More strategies: the same orders with every piece type moved up or down a little. Seeded, so the
+ * same project always gets the same plan. Identical pieces move together, which keeps them side by side.
+ */
+function* shuffledStrategies(count: number): Generator<Strategy> {
+  let seed = 1;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  for (let i = 0; i < count; i++) {
+    const { order, rule } = STRATEGIES[i % STRATEGIES.length];
+    const nudge = new Map<string, number>();
+    yield {
+      rule,
+      order: p => {
+        if (!nudge.has(p.definitionId)) nudge.set(p.definitionId, 0.7 + 0.6 * random());
+        return order(p) * nudge.get(p.definitionId)!;
+      },
+    };
+  }
 }
 
 // Every placement reserves `piece + kerf` so neighbouring pieces stay a saw blade apart, but a
@@ -162,6 +208,20 @@ interface OpenBin {
   cuts: CutLine[];
 }
 
+interface Packing {
+  sheets: SheetLayout[];
+  unplaced: { definitionId: string; instanceIndex: number }[];
+  nextIndex: number;
+}
+
+const freshSheets = (p: Packing) => p.sheets.filter(s => !s.sourceOffcutId).length;
+
+/** How many more packings a job can afford: MaxRects slows down with the square of the pieces on one sheet. */
+function retriesFor(pieceCount: number, sheetCount: number): number {
+  if (sheetCount === 0 || pieceCount > MAX_PIECES_FOR_RETRIES) return 0;
+  return Math.floor(RETRY_WORK / (pieceCount * (pieceCount / sheetCount) ** 2));
+}
+
 function packMaterial(
   pieces: PieceDefinition[],
   material: MaterialStock,
@@ -169,8 +229,42 @@ function packMaterial(
   settings: CuttingSettings,
   algorithm: CuttingAlgorithm,
   startSheetIndex: number
-): { sheets: SheetLayout[]; unplaced: { definitionId: string; instanceIndex: number }[]; nextIndex: number } {
+): Packing {
   const instances = expandPieces(pieces);
+  const pack = (strategy: Strategy) =>
+    packWith(strategy, instances, material, offcuts, settings, algorithm, startSheetIndex);
+
+  let best = pack(STRATEGIES[0]);
+  const retries = retriesFor(instances.length, best.sheets.length);
+  if (retries === 0) return best;
+
+  // Fewer sheets than this cannot hold the pieces, whatever the order.
+  const placedArea = best.sheets.reduce((sum, s) => sum + s.usableArea - s.wastedArea, 0);
+  const offcutArea = offcuts.reduce((sum, o) => sum + o.width * o.height, 0);
+  const sheetArea = usableArea(material.size, settings.freshEdge ? settings.freshEdgeTrim : 0);
+  const fewestSheets = Math.max(0, Math.ceil((placedArea - offcutArea) / sheetArea));
+
+  // Row-by-row cutting takes the first free spot, so there only the order matters, not the fit rule.
+  const fixed = STRATEGIES.slice(1).filter(s => algorithm !== 'easycut' || s.rule === 'shortSide');
+  for (const strategy of [...fixed, ...shuffledStrategies(SHUFFLED_TRIES)].slice(0, retries)) {
+    if (best.unplaced.length === 0 && freshSheets(best) <= fewestSheets) break;
+    const candidate = pack(strategy);
+    const saved = best.unplaced.length - candidate.unplaced.length || freshSheets(best) - freshSheets(candidate);
+    if (saved > 0) best = candidate;
+  }
+  return best;
+}
+
+function packWith(
+  strategy: Strategy,
+  allInstances: PieceInstance[],
+  material: MaterialStock,
+  offcuts: OffcutItem[],
+  settings: CuttingSettings,
+  algorithm: CuttingAlgorithm,
+  startSheetIndex: number
+): Packing {
+  const instances = sortInstances(allInstances, strategy.order);
   const unplaced: { definitionId: string; instanceIndex: number }[] = [];
   const sheets: SheetLayout[] = [];
 
@@ -190,7 +284,7 @@ function packMaterial(
       return tryPlaceEasycut(inst, ob.freeRects, ob.placed, settings, ob.sheetIndex);
     }
     if (algorithm === 'guillotine') {
-      const g = findGuillotinePlacement(ob.freeRects, inst.width, inst.height, inst.rotationAllowed, settings.sawKerf);
+      const g = findGuillotinePlacement(ob.freeRects, inst.width, inst.height, inst.rotationAllowed, settings.sawKerf, strategy.rule);
       if (!g) return false;
       const pw = g.rotated ? inst.height : inst.width;
       const ph = g.rotated ? inst.width : inst.height;
@@ -201,7 +295,7 @@ function packMaterial(
       ob.placed.push({ definitionId: inst.definitionId, instanceIndex: inst.instanceIndex, x: g.x, y: g.y, width: pw, height: ph, rotated: g.rotated, sheetIndex: ob.sheetIndex });
       return true;
     }
-    const best = findBestPlacement(ob.freeRects, inst.width, inst.height, inst.rotationAllowed, settings.sawKerf);
+    const best = findBestPlacement(ob.freeRects, inst.width, inst.height, inst.rotationAllowed, settings.sawKerf, strategy.rule);
     if (!best) return false;
     const pw = best.rotated ? inst.height : inst.width;
     const ph = best.rotated ? inst.width : inst.height;

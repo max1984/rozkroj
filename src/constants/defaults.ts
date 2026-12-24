@@ -33,6 +33,14 @@ export const MAX_SHEET_DIMENSION_MM = 20000;
 // sheets; genuine jobs needing more than a couple thousand sheets of one
 // material are not realistic.
 export const MAX_PDF_SHEETS = 2000;
+// The optimizer packs each material many times and keeps the plan with the fewest sheets. On random kitchens
+// 100 shuffled tries saved a sheet in about one job in six; 300 tries only a little more, for three times the work.
+export const SHUFFLED_TRIES = 100;
+// The layout is recomputed on every edit, so bigger jobs are packed only once...
+export const MAX_PIECES_FOR_RETRIES = 300;
+// ...and jobs with very many small pieces per sheet get fewer tries (see retriesFor in optimizer.ts). A count
+// rather than a clock, so the plan is the same on a phone and on a computer. About 100 ms at most on a laptop.
+export const RETRY_WORK = 2e7;
 export const MIN_OFFCUT_AREA = 10000;     // mm² (~100×100mm) to be considered reusable
 export const OFFCUT_STOCK_KEY = 'rozkroj_offcuts';
 export const DARK_MODE_KEY = 'rozkroj_dark_mode';

@@ -1,4 +1,5 @@
 import type { CutLine, FreeRect } from '../types';
+import { fitScore, type FitRule } from './maxRects';
 
 // Guillotine packing: free rects never overlap, and every placement splits the rect it lands in
 // with one straight edge-to-edge cut into two disjoint leftovers. Every resulting layout can
@@ -12,19 +13,20 @@ export interface GuillotinePlacement {
   rotated: boolean;
 }
 
-/** Best Short Side Fit over the (disjoint) free rects. `kerf` is added to both piece sides. */
+/** The best fit over the (disjoint) free rects. `kerf` is added to both piece sides. */
 export function findGuillotinePlacement(
   freeRects: FreeRect[],
   pieceW: number,
   pieceH: number,
   rotationAllowed: boolean,
-  kerf: number
+  kerf: number,
+  rule: FitRule = 'shortSide'
 ): GuillotinePlacement | null {
   let best: (GuillotinePlacement & { score: number }) | null = null;
   const tryFit = (w: number, h: number, rotated: boolean) => {
     freeRects.forEach((fr, rectIndex) => {
       if (fr.width < w || fr.height < h) return;
-      const score = Math.min(fr.width - w, fr.height - h);
+      const score = fitScore(fr, w, h, rule);
       if (best === null || score < best.score) {
         best = { rectIndex, x: fr.x, y: fr.y, rotated, score };
       }

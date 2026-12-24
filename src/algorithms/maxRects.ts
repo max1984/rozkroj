@@ -8,11 +8,14 @@ interface Placement {
   score: number;
 }
 
-function scoreRect(fr: FreeRect, w: number, h: number): number {
-  // Best Short Side Fit: minimize shorter leftover dimension
+/** How to choose between the free rects a piece fits into: by the smallest shorter leftover side, longer one, or area. */
+export type FitRule = 'shortSide' | 'longSide' | 'area';
+
+export function fitScore(fr: FreeRect, w: number, h: number, rule: FitRule): number {
+  if (rule === 'area') return fr.width * fr.height - w * h;
   const leftoverH = fr.width - w;
   const leftoverV = fr.height - h;
-  return Math.min(leftoverH, leftoverV);
+  return rule === 'shortSide' ? Math.min(leftoverH, leftoverV) : Math.max(leftoverH, leftoverV);
 }
 
 function splitFreeRect(fr: FreeRect, placed: Rect): FreeRect[] {
@@ -63,14 +66,15 @@ export function findBestPlacement(
   pieceW: number,
   pieceH: number,
   rotationAllowed: boolean,
-  sawKerf: number
+  sawKerf: number,
+  rule: FitRule = 'shortSide'
 ): Placement | null {
   let best: Placement | null = null;
 
   const tryPlace = (w: number, h: number, rotated: boolean) => {
     for (const fr of freeRects) {
       if (fr.width >= w && fr.height >= h) {
-        const score = scoreRect(fr, w, h);
+        const score = fitScore(fr, w, h, rule);
         if (best === null || score < best.score) {
           best = { x: fr.x, y: fr.y, rotated, score };
         }

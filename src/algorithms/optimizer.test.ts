@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { runOptimizer } from './optimizer';
 import type { CuttingSettings, MaterialStock, OffcutItem, PieceDefinition, SheetSize } from '../types';
 
@@ -135,6 +135,55 @@ describe('runOptimizer', () => {
       expect(result.materialUsage).toEqual([{ materialId: 'm1', sheetCount: 2, cost: 200 }]);
     }
   );
+
+  describe('trying several packing orders', () => {
+    // Each job fits on one 1000×1000 sheet, but not when packed simply from the largest piece down.
+    it.each([
+      ['maxrects', [[700, 300, 2], [800, 200, 3], [400, 100, 1]]],
+      ['guillotine', [[400, 200, 2], [400, 300, 2], [100, 800, 1]]],
+      ['easycut', [[200, 300, 3], [500, 300, 2], [500, 900, 1]]],
+    ] as const)('finds the one-sheet plan with %s', (algorithm, sizes) => {
+      const pieces = sizes.map(([width, height, quantity], i) => piece({ id: `p${i}`, width, height, quantity }));
+      const result = runOptimizer(pieces, [material()], [], NO_TRIM_SETTINGS, algorithm);
+      expect(result.sheets).toHaveLength(1);
+      expect(result.unplacedPieces).toEqual([]);
+      expect(result.totalCost).toBe(100);
+    });
+
+    it('gives the same plan for the same project every time', () => {
+      const pieces = Array.from({ length: 12 }, (_, i) =>
+        piece({ id: `p${i}`, width: 210 + ((i * 137) % 390), height: 180 + ((i * 211) % 410), quantity: 1 + (i % 3) }));
+      const plan = () => runOptimizer(pieces, [material()], [], NO_TRIM_SETTINGS, 'maxrects').sheets;
+      expect(plan()).toEqual(plan());
+    });
+
+    it('gives the same plan whichever pairs the browser compares first when sorting', () => {
+      const pieces = [[500, 400, 2], [150, 150, 1], [200, 600, 2], [500, 450, 1]].map(([width, height, quantity], i) =>
+        piece({ id: `p${i}`, width, height, quantity }));
+      const plan = () => runOptimizer(pieces, [material()], [], NO_TRIM_SETTINGS, 'maxrects').sheets;
+      const usual = plan();
+      const native = Array.prototype.toSorted;
+      const spy = vi.spyOn(Array.prototype, 'toSorted').mockImplementation(function (this: unknown[], compare) {
+        for (let i = this.length - 1; i > 0; i--) compare?.(this[i], this[i - 1]);
+        return native.call(this, compare);
+      });
+      const other = plan();
+      spy.mockRestore();
+      expect(other).toEqual(usual);
+    });
+
+    it('still places priority pieces first when another order saves a sheet', () => {
+      const pieces = [
+        piece({ id: 'big', width: 700, height: 300, quantity: 2 }),
+        piece({ id: 'long', width: 800, height: 200, quantity: 3 }),
+        piece({ id: 'urgent', width: 400, height: 100, priority: true }),
+        piece({ id: 'more', width: 900, height: 900, quantity: 2 }),
+      ];
+      const { sheets } = runOptimizer(pieces, [material()], [], NO_TRIM_SETTINGS, 'maxrects');
+      expect(sheets).toHaveLength(3); // four when packed from the largest piece down
+      expect(sheets[0].placedPieces[0].definitionId).toBe('urgent');
+    });
+  });
 
   it('uses an offcut before cutting a fresh sheet, and excludes offcuts from cost', () => {
     const mat = material({ id: 'm1', size: size(1000, 1000), pricePerSheet: 100 });
