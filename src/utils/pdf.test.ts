@@ -285,6 +285,14 @@ describe('generatePdf — guillotine cut sequence', () => {
         expect(overlap, `boxes ${i} and ${j} overlap`).toBe(false);
       }
     }
+    // These are vertical cuts only 2 input units apart (well under 1mm once scaled to page size), so a
+    // number nudged sideways to clear an overlap would land closer to a neighbour's line than its own.
+    const xs = numberBoxes.map(b => b.x);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(1);
+    // Spread apart along the cuts (y) instead, by at least a box height each.
+    const ys = numberBoxes.map(b => b.y).toSorted((a, b) => a - b);
+    expect(ys[1] - ys[0]).toBeGreaterThanOrEqual(3);
+    expect(ys[2] - ys[1]).toBeGreaterThanOrEqual(3);
   });
 });
 

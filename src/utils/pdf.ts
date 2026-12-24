@@ -238,14 +238,16 @@ export async function generatePdf(
     // numbers already placed, instead of letting it hide a neighbour.
     for (let i = 1; i < cutNumbers.length; i++) {
       const n = cutNumbers[i];
-      const step = (n.vertical ? n.w : n.h) + 0.5;
-      const max = (n.vertical ? offsetX + sw : offsetY + sh) - (n.vertical ? n.w : n.h);
+      // Along the cut's own line, not across it: a number pushed sideways off its cut
+      // could end up sitting closer to a neighbouring cut than to its own.
+      const step = (n.vertical ? n.h : n.w) + 0.5;
+      const max = (n.vertical ? offsetY + sh : offsetX + sw) - (n.vertical ? n.h : n.w);
       const earlier = cutNumbers.slice(0, i);
       for (let tries = 0; tries < 20 && earlier.some(o => overlaps(o, n)); tries++) {
-        const next = n.vertical ? n.x + step : n.y + step;
+        const next = n.vertical ? n.y + step : n.x + step;
         if (next > max) break;
-        if (n.vertical) n.x = next;
-        else n.y = next;
+        if (n.vertical) n.y = next;
+        else n.x = next;
       }
     }
 
