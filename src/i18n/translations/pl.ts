@@ -165,6 +165,7 @@ export const pl: Translations = {
     offcut: 'odpad',
     cutLegend: 'Niebieskie przerywane linie: kolejność cięć, tnij według numerów.',
     unitNames: { mm: 'mm', inch: 'cale' },
+    unplaced: 'Nie zmieściły się, brak na arkuszach',
   },
   offcutBadge: 'odpad',
   wastePercentOnSheet: (pct) => `${pct}% odpadu na tym arkuszu`,

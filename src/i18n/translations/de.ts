@@ -153,6 +153,7 @@ export const de: Translations = {
     offcut: 'Reststück',
     cutLegend: 'Blaue gestrichelte Linien: Schnittfolge, in nummerierter Reihenfolge schneiden.',
     unitNames: { mm: 'mm', inch: 'Zoll' },
+    unplaced: 'Nicht platziert, auf keiner Platte',
   },
   offcutBadge: 'Reststück',
   wastePercentOnSheet: (pct) => `${pct}% Verschnitt auf dieser Platte`,

@@ -153,6 +153,7 @@ export const en: Translations = {
     offcut: 'offcut',
     cutLegend: 'Blue dashed lines: cut sequence, cut in numbered order.',
     unitNames: { mm: 'mm', inch: 'inch' },
+    unplaced: 'Did not fit, not on any sheet',
   },
   offcutBadge: 'offcut',
   wastePercentOnSheet: (pct) => `${pct}% waste on this sheet`,

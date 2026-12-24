@@ -18,4 +18,12 @@ describe('gridIntervalMm', () => {
     expect(gridIntervalMm(2001)).toBe(200);
     expect(gridIntervalMm(3000)).toBe(200);
   });
+
+  it('uses whole inches in inch mode', () => {
+    for (const width of [600, 1220, 2440, 3050]) {
+      const inches = gridIntervalMm(width, 'inch') / 25.4;
+      expect(inches).toBeCloseTo(Math.round(inches), 9);
+    }
+    expect(gridIntervalMm(2440, 'inch')).toBeCloseTo(304.8);
+  });
 });

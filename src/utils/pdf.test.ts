@@ -21,13 +21,21 @@ let dashCalls: number[] = [];
 vi.mock('jspdf', () => ({
   default: class {
     lastAutoTable = { finalY: 0 };
-    setFontSize() {}
+    getTextWidth(s: string) { return s.length * this.fontSize * 0.21; }
+    fontSize = 0;
+    setFontSize(size: number) { this.fontSize = size; }
     setTextColor() {}
     setFillColor() {}
     setDrawColor() {}
     setLineWidth() {}
-    text(s: string) { textCalls.push(s); }
-    rect(_x: number, _y: number, w: number, h: number) { rectCalls.push({ w, h }); }
+    text(s: string, x: number, y: number, opts?: { angle?: number }) {
+      textCalls.push(s);
+      textY.push(y);
+      const width = this.getTextWidth(s);
+      const height = this.fontSize * 0.27; // cap height in mm
+      textBoxes.push(opts?.angle === 90 ? { s, x: x - height, y: y - width, w: height, h: width } : { s, x, y: y - height, w: width, h: height });
+    }
+    rect(x: number, y: number, w: number, h: number) { rectCalls.push({ w, h }); rectBoxes.push({ x, y, w, h }); }
     line() { lineCalls++; }
     setLineDashPattern(pattern: number[]) { dashCalls.push(pattern.length); }
     addPage() {}
@@ -37,8 +45,13 @@ vi.mock('jspdf', () => ({
     save(filename: string) { savedFilename = filename; }
   },
 }));
-vi.mock('jspdf-autotable', () => ({ default: (_doc: unknown, opts: { styles?: { font?: string }; head?: string[][] }) => { tableFonts.push(opts.styles?.font); heads.push(...(opts.head ?? [])); } }));
+vi.mock('jspdf-autotable', () => ({ default: (_doc: unknown, opts: { styles?: { font?: string }; head?: string[][]; body?: string[][] }) => { bodies.push(opts.body ?? []); tableFonts.push(opts.styles?.font); heads.push(...(opts.head ?? [])); } }));
 let heads: string[][] = [];
+let bodies: string[][][] = [];
+let textY: number[] = [];
+interface Box { x: number; y: number; w: number; h: number }
+let textBoxes: (Box & { s: string })[] = [];
+let rectBoxes: Box[] = [];
 let fontFiles: string[] = [];
 let fontsAdded: string[] = [];
 let fontsSet: string[] = [];
@@ -279,5 +292,89 @@ describe('generatePdf — language', () => {
   it('translates edge codes', () => {
     const p = piece({ top: true, right: false, bottom: true, left: false });
     expect(edgesLabel(p, ['G', 'P', 'D', 'L'])).toBe('GD');
+  });
+});
+
+describe('generatePdf — pieces that did not fit', () => {
+  const p = { ...piece({ top: false, right: false, bottom: false, left: false }), name: 'Blat', width: 3100, height: 600, quantity: 3 };
+
+  it('lists them above the cut list, with how many are missing', async () => {
+    heads = []; bodies = [];
+    const layout = { ...emptyLayout(), unplacedPieces: [1, 2].map(instanceIndex => ({ definitionId: p.id, instanceIndex })) };
+    await generatePdf(layout, project({ pieces: [p] }), false, 'Projekt');
+    expect(heads[0][0]).toBe('Did not fit, not on any sheet');
+    expect(bodies[0]).toEqual([['Blat', '3100 mm', '600 mm', '2']]);
+    expect(bodies[1][0][0]).toBe('Blat');
+  });
+
+  it('says which material they are when the project has more than one', async () => {
+    heads = []; bodies = [];
+    const materials = [...project().materials, { ...project().materials[0], id: 'm2', name: 'HDF' }];
+    const layout = { ...emptyLayout(), unplacedPieces: [{ definitionId: p.id, instanceIndex: 0 }] };
+    await generatePdf(layout, project({ pieces: [{ ...p, materialId: 'm2' }], materials }), false, 'Projekt');
+    expect(heads[0]).toHaveLength(bodies[0][0].length);
+    expect(bodies[0][0].slice(0, 2)).toEqual(['Blat', 'HDF']);
+  });
+
+  it('prints no such table when everything fits', async () => {
+    heads = [];
+    await generatePdf(emptyLayout(), project({ pieces: [p] }), false, 'Projekt');
+    expect(heads).toHaveLength(1);
+    expect(heads[0][0]).toBe('Name');
+  });
+});
+
+describe('generatePdf — sheet page', () => {
+  const sheet = (width: number, height: number) => ({
+    sheetIndex: 0, materialId: 'm1', width, height, placedPieces: [], freeRects: [],
+    usableArea: width * height, wastedArea: 0, wastePercent: 0, cuts: [{ x1: 0, y1: 600, x2: width, y2: 600 }],
+  });
+
+  it('keeps the ruler and the cut legend out of the bottom margin printers cannot reach', async () => {
+    for (const [w, h] of [[2440, 1220], [2800, 2070], [600, 2000]]) {
+      textY = [];
+      await generatePdf({ ...emptyLayout(), sheets: [sheet(w, h)] }, project(), false, 'Projekt');
+      expect(Math.max(...textY)).toBeLessThanOrEqual(200);
+    }
+  });
+
+  it('marks the ruler in inches in inch mode', async () => {
+    textCalls = [];
+    await generatePdf({ ...emptyLayout(), sheets: [sheet(2440, 1220)] }, project({ unit: 'inch' }), false, 'Projekt');
+    expect(textCalls).toEqual(expect.arrayContaining(['0"', '12"', '96"']));
+    expect(textCalls).not.toContain('500');
+  });
+});
+
+describe('generatePdf — cut numbers and piece labels', () => {
+  it('never lets a cut number cover a digit of a piece size', async () => {
+    const { runOptimizer } = await import('../algorithms/optimizer');
+    const sizes = [[45, 215], [215, 45], [80, 260], [260, 80], [60, 190], [140, 150], [120, 400], [330, 60], [100, 100], [564, 80]];
+    const covered: string[] = [];
+    let labels = 0;
+    for (const [sheetW, sheetH] of [[2440, 1220], [2800, 2070], [1220, 610]]) {
+      for (let k = 0; k < sizes.length; k++) {
+        const pieces = [0, 1, 2].map(i => {
+          const [width, height] = sizes[(k + i * 3) % sizes.length];
+          return { ...piece({ top: false, right: false, bottom: false, left: false }), id: `p${i}`, name: 'Listwa', width, height, quantity: 9, rotationAllowed: k % 2 === 0 };
+        });
+        const p = project({ pieces, algorithm: 'guillotine' });
+        p.materials[0].size = { label: '', width: sheetW, height: sheetH };
+        const layout = runOptimizer(pieces, p.materials, [], p.settings, 'guillotine');
+        for (const sheet of layout.sheets) {
+          textBoxes = []; rectBoxes = [];
+          await generatePdf({ ...layout, sheets: [sheet] }, p, false, 'Projekt');
+          const badges = rectBoxes.filter(r => r.w === 4.5 && r.h === 3);
+          const dims = textBoxes.filter(t => t.s.includes(' × '));
+          expect(badges.length).toBeGreaterThan(0);
+          labels += dims.length;
+          for (const t of dims) {
+            if (badges.some(b => b.x < t.x + t.w && t.x < b.x + b.w && b.y < t.y + t.h && t.y < b.y + b.h)) covered.push(`${t.s} on ${sheetW}`);
+          }
+        }
+      }
+    }
+    expect(labels).toBeGreaterThan(300);
+    expect(covered).toEqual([]);
   });
 });

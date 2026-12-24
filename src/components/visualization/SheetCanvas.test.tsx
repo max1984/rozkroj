@@ -262,3 +262,18 @@ describe('SheetCanvas cut sequence', () => {
     cleanup();
   });
 });
+
+describe('SheetCanvas ruler', () => {
+  it('counts in the unit the project uses', () => {
+    const sheet = sheetWith([]);
+    const { unmount } = render(<SheetCanvas sheet={sheet} sheetWidth={2440} sheetHeight={1220} />);
+    expect(screen.getByText('2400')).toBeTruthy();
+    unmount();
+    useStore.setState({ unit: 'inch' });
+    render(<SheetCanvas sheet={sheet} sheetWidth={2440} sheetHeight={1220} />);
+    expect(screen.getByText('96"')).toBeTruthy();
+    expect(screen.queryByText('2400')).toBeNull();
+    useStore.setState({ unit: 'mm' });
+    cleanup();
+  });
+});

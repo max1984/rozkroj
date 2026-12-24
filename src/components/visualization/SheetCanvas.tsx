@@ -7,6 +7,7 @@ import { useUnitDisplay } from '../../hooks/useUnitDisplay';
 import { useTranslation } from '../../hooks/useTranslation';
 import { mapEdgeBandingForRotation } from '../../utils/edgeBanding';
 import { gridIntervalMm } from '../../utils/canvasGrid';
+import { labelColorOn } from '../../utils/colors';
 import { effectiveGrain, fitMonoFontSize, pieceDimsLabel } from '../../utils/pieceLabels';
 import { isHover } from '../../utils/pointer';
 
@@ -64,7 +65,7 @@ export function SheetCanvas({ sheet, sheetWidth, sheetHeight, zoom = 1, showCuts
   const canvasH = Math.round(sheetHeight * scale);
 
   const pieceMap = new Map(pieces.map(p => [p.id, p]));
-  const gridStep = gridIntervalMm(sheetWidth); // mm
+  const gridStep = gridIntervalMm(sheetWidth, unit);
 
   return (
     <div ref={wrapRef} className="overflow-auto">
@@ -122,6 +123,7 @@ export function SheetCanvas({ sheet, sheetWidth, sheetHeight, zoom = 1, showCuts
                 isHovered={hoveredPieceId === pp.definitionId}
                 highlightColor={c.highlight}
                 bandingColor={c.banding}
+                sheetColor={c.sheetBg}
                 unit={unit}
                 onSelect={setSelectedPieceId}
                 onHover={setHoveredPieceId}
@@ -147,7 +149,7 @@ export function SheetCanvas({ sheet, sheetWidth, sheetHeight, zoom = 1, showCuts
           })}
 
           {/* Ruler - bottom */}
-          <RulerBottom sheetWidth={sheetWidth} canvasH={canvasH} scale={scale} color={c.ruler} />
+          <RulerBottom sheetWidth={sheetWidth} canvasH={canvasH} scale={scale} color={c.ruler} unit={unit} />
         </Layer>
       </Stage>
     </div>
@@ -207,13 +209,15 @@ interface PlacedPieceShapeProps {
   isHovered: boolean;
   highlightColor: string;
   bandingColor: string;
+  /** Sheet background, which shows through the slightly transparent pieces. */
+  sheetColor: string;
   unit: 'mm' | 'inch';
   onSelect: (id: string | null) => void;
   onHover: (id: string | null) => void;
 }
 
 const PlacedPieceShape = memo(function PlacedPieceShape({
-  pp, def, scale, isSelected, isHovered, highlightColor, bandingColor, unit, onSelect, onHover,
+  pp, def, scale, isSelected, isHovered, highlightColor, bandingColor, sheetColor, unit, onSelect, onHover,
 }: PlacedPieceShapeProps) {
   const highlight = isSelected || isHovered;
   const x = pp.x * scale;
@@ -225,6 +229,7 @@ const PlacedPieceShape = memo(function PlacedPieceShape({
   const dims = pieceDimsLabel(pp.width, pp.height, unit);
   const fontSize = fitMonoFontSize(name, w - 6, Math.min(11, w / 5, h / 2));
   const grain = effectiveGrain(def.grain, pp.rotated);
+  const textColor = labelColorOn(def.color, sheetColor, highlight ? 1 : 0xcc / 0xff);
 
   return (
     <Group
@@ -253,7 +258,7 @@ const PlacedPieceShape = memo(function PlacedPieceShape({
           text={name}
           fontSize={fontSize}
           fontFamily="IBM Plex Mono, monospace"
-          fill="white"
+          fill={textColor}
           wrap="none"
           ellipsis
           listening={false}
@@ -267,8 +272,7 @@ const PlacedPieceShape = memo(function PlacedPieceShape({
           text={dims}
           fontSize={fitMonoFontSize(dims, w - 6, Math.min(10, w / 5, h / 2))}
           fontFamily="IBM Plex Mono, monospace"
-          fill="white"
-          opacity={0.85}
+          fill={textColor}
           wrap="none"
           ellipsis
           listening={false}
@@ -301,10 +305,10 @@ function EdgeBandingOverlay({ banding, x, y, w, h, color }: { banding: { top: bo
   );
 }
 
-function RulerBottom({ sheetWidth, canvasH, scale, color }: { sheetWidth: number; canvasH: number; scale: number; color: string }) {
-  const tickInterval = gridIntervalMm(sheetWidth); // mm
+function RulerBottom({ sheetWidth, canvasH, scale, color, unit }: { unit: 'mm' | 'inch'; sheetWidth: number; canvasH: number; scale: number; color: string }) {
+  const tickInterval = gridIntervalMm(sheetWidth, unit);
   const ticks: number[] = [];
-  for (let mm = 0; mm <= sheetWidth; mm += tickInterval) ticks.push(mm);
+  for (let i = 0; i * tickInterval <= sheetWidth; i++) ticks.push(i * tickInterval);
   // On a narrow canvas (phones) the labels of neighbouring ticks overlapped; label only every
   // n-th tick so labels stay at least ~34 px apart. Tick marks themselves are all kept.
   const labelEvery = Math.max(1, Math.ceil(34 / (tickInterval * scale)));
@@ -323,7 +327,7 @@ function RulerBottom({ sheetWidth, canvasH, scale, color }: { sheetWidth: number
             x={mm * scale - 15}
             y={canvasH - 12}
             width={30}
-            text={`${mm}`}
+            text={unit === 'inch' ? `${Math.round(mm / 25.4)}"` : `${mm}`}
             fontFamily="IBM Plex Mono, monospace"
             fontSize={9}
             fill={color}

@@ -4,6 +4,8 @@ import type { LayoutResult, Project, PieceDefinition } from '../types';
 import { formatDisplay } from './units';
 import { totalBandingLengthMm, mapEdgeBandingForRotation } from './edgeBanding';
 import { pieceDimsLabel } from './pieceLabels';
+import { labelColorOn } from './colors';
+import { fitPdfLabel, lineHeightMm, placePdfLabel, type FittedLabel } from './pdfLabel';
 
 /** Every piece of text the PDF prints, so the export follows the app's language. */
 export interface PdfLabels {
@@ -33,6 +35,8 @@ export interface PdfLabels {
   cutLegend: string;
   /** Unit name in the table headers, e.g. „Szerokość (cale)”. */
   unitNames: { mm: string; inch: string };
+  /** Heading of the list of pieces that are missing from the sheets. */
+  unplaced: string;
 }
 
 export const PDF_LABELS_EN: PdfLabels = {
@@ -60,7 +64,11 @@ export const PDF_LABELS_EN: PdfLabels = {
   offcut: 'offcut',
   cutLegend: 'Blue dashed lines: cut sequence, cut in numbered order.',
   unitNames: { mm: 'mm', inch: 'inch' },
+  unplaced: 'Did not fit, not on any sheet',
 };
+
+// Box with the number of a saw cut, in mm.
+const CUT_NUMBER = { w: 4.5, h: 3 };
 
 export function edgesLabel(p: PieceDefinition, codes: PdfLabels['edgeCodes'] = PDF_LABELS_EN.edgeCodes): string {
   const letters = [
@@ -103,6 +111,8 @@ export async function generatePdf(
   const formatVal = (mm: number) => formatDisplay(mm, unit);
   const formatCost = (v: number) => v.toFixed(2);
 
+  const showMaterialColumn = project.materials.length > 1;
+
   // --- Cut list table first page ---
   doc.setFontSize(16);
   doc.text(project.name, margin, margin + 5);
@@ -125,7 +135,6 @@ export async function generatePdf(
   const bandingLine = bandingMm > 0 ? ` | ${L.edgeBanding}: ${formatVal(Math.round(bandingMm))}` : '';
   doc.text(`${L.kerf}: ${formatVal(project.settings.sawKerf)} | ${L.sheetsNeeded}: ${layout.sheets.length} | ${L.totalWaste}: ${layout.totalWastePercent}%${costLine}${bandingLine}`, margin, margin + 12);
 
-  const showMaterialColumn = project.materials.length > 1;
   const tableRows = project.pieces.map(p => {
     const row = [p.name];
     if (showMaterialColumn) row.push(materialMap.get(p.materialId)?.name ?? '');
@@ -138,12 +147,37 @@ export async function generatePdf(
   const unitName = L.unitNames[unit] ?? unit;
   head.push(`${L.width} (${unitName})`, `${L.height} (${unitName})`, L.qty, L.grain, L.rotation, L.priority, L.edges);
 
+  // The cut list below shows the full requested quantities, so without this the printout looked complete
+  // even when some pieces were on no sheet at all.
+  let tableY = margin + 18;
+  const unplaced = project.pieces.filter(p => unplacedCounts.has(p.id));
+  if (unplaced.length > 0) {
+    autoTable(doc, {
+      startY: tableY,
+      margin,
+      head: [[L.unplaced, ...(showMaterialColumn ? [L.material] : []), L.width, L.height, L.qty]],
+      body: unplaced.map(p => [p.name, ...(showMaterialColumn ? [materialMap.get(p.materialId)?.name ?? ''] : []), formatVal(p.width), formatVal(p.height), String(unplacedCounts.get(p.id))]),
+      styles: { fontSize: 8, font: PDF_FONT_NAME },
+      headStyles: { fillColor: [179, 38, 30] },
+      tableWidth: 180,
+    });
+    tableY = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6;
+  }
+
   autoTable(doc, {
-    startY: margin + 18,
+    startY: tableY,
+    margin,
     head: [head],
     body: tableRows,
     styles: { fontSize: 8, font: PDF_FONT_NAME },
     headStyles: { fillColor: [37, 99, 235] },
+    // Room for a color swatch: pieces too small for a label can still be found on the sheet.
+    columnStyles: { 0: { cellPadding: { top: 1.76, right: 1.76, bottom: 1.76, left: 6 } } },
+    didDrawCell: ({ section, column, row, cell }) => {
+      if (section !== 'body' || column.index !== 0) return;
+      doc.setFillColor(project.pieces[row.index].color);
+      doc.rect(cell.x + 1.76, cell.y + 1.9, 3, 3, 'F');
+    },
   });
 
   if (layout.materialUsage.length > 0 && showMaterialColumn) {
@@ -153,6 +187,7 @@ export async function generatePdf(
     });
     autoTable(doc, {
       startY: (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6,
+      margin,
       head: [[L.material, L.sheets, L.cost]],
       body: usageRows,
       styles: { fontSize: 8, font: PDF_FONT_NAME },
@@ -162,6 +197,12 @@ export async function generatePdf(
   }
 
   // --- Sheet layout pages ---
+  const measure = (text: string, fontSize: number) => {
+    doc.setFontSize(fontSize);
+    return doc.getTextWidth(text);
+  };
+  // Copies of a piece share one label: a sheet can hold thousands of them, and fitting measures text many times.
+  const labels = new Map<string, FittedLabel | null>();
   const drawSheet = (sheetIdx: number, offsetX: number, offsetY: number, maxW: number, maxH: number, withCuts = false) => {
     const sheet = layout.sheets[sheetIdx];
     const material = materialMap.get(sheet.materialId);
@@ -183,6 +224,15 @@ export async function generatePdf(
     const offcutLabel = sheet.sourceOffcutId ? ` [${L.offcut}]` : '';
     doc.text(`${L.sheetTitle(sheetIdx + 1, sheet.wastePercent)}${materialLabel}${offcutLabel}`, offsetX, offsetY - 1);
 
+    // Numbers of the guillotine cuts: on full-size sheet pages only (the all-on-one-page overview cells are
+    // too small for them to stay readable). Each sits at the start of its cut, kept inside the sheet outline.
+    const cuts = withCuts ? sheet.cuts ?? [] : [];
+    const cutNumbers = cuts.map(cut => ({
+      x: Math.min(offsetX + cut.x1 * scale, offsetX + sw - CUT_NUMBER.w - 1) + 0.5,
+      y: Math.min(offsetY + cut.y1 * scale, offsetY + sh - CUT_NUMBER.h - 1) + 0.5,
+      ...CUT_NUMBER,
+    }));
+
     // Pieces
     for (const pp of sheet.placedPieces) {
       const def = project.pieces.find(p => p.id === pp.definitionId);
@@ -202,18 +252,32 @@ export async function generatePdf(
       doc.setLineWidth(0.2);
       doc.rect(x, y, w, h, 'FD');
 
-      if (w > 8 && h > 5) {
-        // Same information as the on-screen sheet: "[R]" for a piece the optimizer turned 90°
-        // (the PDF font has no ↻ glyph) and, where there is room, its size as placed.
-        const fontSize = Math.min(6, w * 0.5, h * 0.8);
+      // Same information as the on-screen sheet: "[R]" for a piece the optimizer turned 90°
+      // (the PDF font has no ↻ glyph) and its size as placed.
+      const fit = (roomW: number, roomH: number) => {
+        const key = `${def.id}|${pp.rotated}|${roomW.toFixed(3)}|${roomH.toFixed(3)}`;
+        let fitted = labels.get(key);
+        if (fitted === undefined) {
+          fitted = fitPdfLabel(
+            pp.rotated ? `[R] ${def.name}` : def.name, pieceDimsLabel(pp.width, pp.height, unit), roomW, roomH, measure
+          );
+          labels.set(key, fitted);
+        }
+        return fitted;
+      };
+      const label = placePdfLabel({ x, y, w, h }, cutNumbers, fit, measure);
+      if (label) {
+        const { lines, fontSize, vertical, cx, cy } = label;
+        const lineH = lineHeightMm(fontSize);
         doc.setFontSize(fontSize);
-        doc.setTextColor(255, 255, 255);
-        const name = def.name.length > 12 ? def.name.slice(0, 11) + '…' : def.name;
-        const label = pp.rotated ? `[R] ${name}` : name;
-        const lineH = fontSize * 0.45;
-        const showDims = h > lineH * 2 + 2;
-        doc.text(label, x + 1, y + h / 2 + (showDims ? 0 : 1));
-        if (showDims) doc.text(pieceDimsLabel(pp.width, pp.height, unit), x + 1, y + h / 2 + lineH + 1);
+        doc.setTextColor(labelColorOn(hex));
+        lines.forEach((line, i) => {
+          // 0.35 em moves the baseline to the middle.
+          const across = (i - (lines.length - 1) / 2) * lineH + fontSize * 0.35 * 0.3528;
+          const half = measure(line, fontSize) / 2;
+          if (vertical) doc.text(line, cx + across, cy + half, { angle: 90 });
+          else doc.text(line, cx - half, cy + across);
+        });
       }
 
       const banding = mapEdgeBandingForRotation(def.edgeBanding, pp.rotated);
@@ -227,25 +291,21 @@ export async function generatePdf(
       }
     }
 
-    // Guillotine cut sequence: numbered dashed lines, on full-size sheet pages only (the
-    // all-on-one-page overview cells are too small for numbers to stay readable).
-    if (withCuts && sheet.cuts && sheet.cuts.length > 0) {
+    // Guillotine cut sequence: numbered dashed lines.
+    if (cuts.length > 0) {
       doc.setDrawColor(37, 99, 235);
       doc.setLineWidth(0.4);
       doc.setLineDashPattern([2, 1], 0);
-      for (const cut of sheet.cuts) {
+      for (const cut of cuts) {
         doc.line(offsetX + cut.x1 * scale, offsetY + cut.y1 * scale, offsetX + cut.x2 * scale, offsetY + cut.y2 * scale);
       }
       doc.setLineDashPattern([], 0);
       doc.setFontSize(6);
-      sheet.cuts.forEach((cut, i) => {
-        // Badge at the start of the cut, kept inside the sheet outline.
-        const bx = Math.min(offsetX + cut.x1 * scale + 0.5, offsetX + sw - 5);
-        const by = Math.min(offsetY + cut.y1 * scale + 0.5, offsetY + sh - 3.5);
+      cutNumbers.forEach((n, i) => {
         doc.setFillColor(37, 99, 235);
-        doc.rect(bx, by, 4.5, 3, 'F');
+        doc.rect(n.x, n.y, n.w, n.h, 'F');
         doc.setTextColor(255, 255, 255);
-        doc.text(String(i + 1), bx + 2.25, by + 2.3, { align: 'center' });
+        doc.text(String(i + 1), n.x + n.w / 2, n.y + 2.3, { align: 'center' });
       });
       doc.setFontSize(7);
       doc.setTextColor(37, 99, 235);
@@ -257,11 +317,14 @@ export async function generatePdf(
     doc.setFontSize(6);
     doc.setDrawColor(150);
     doc.setLineWidth(0.2);
-    const tickStep = sheetW > 2000 ? 500 : 200; // mm
-    for (let mm = 0; mm <= sheetW; mm += tickStep) {
-      const tx = offsetX + mm * scale;
+    const inches = unit === 'inch';
+    const step = inches ? 12 : sheetW > 2000 ? 500 : 200; // in the project's unit
+    const stepMm = inches ? step * 25.4 : step;
+    const labelEvery = Math.ceil(9 / (stepMm * scale));
+    for (let i = 0; i * stepMm <= sheetW; i++) {
+      const tx = offsetX + i * stepMm * scale;
       doc.line(tx, offsetY + sh, tx, offsetY + sh + 2);
-      doc.text(`${mm}`, tx - 3, offsetY + sh + 5);
+      if (i % labelEvery === 0) doc.text(`${i * step}${inches ? '"' : ''}`, tx, offsetY + sh + 5, { align: 'center' });
     }
   };
 
@@ -287,10 +350,13 @@ export async function generatePdf(
     });
   } else {
     const layoutW = pageW - margin * 2;
-    const layoutH = pageH - margin * 2 - 15;
+    // Below the sheet there is still the ruler and the cut legend: they have to end above the bottom margin,
+    // because printers can't print right up to the edge of the paper.
+    const top = margin + 6;
+    const layoutH = pageH - margin - top - 9;
     for (let i = 0; i < layout.sheets.length; i++) {
       doc.addPage();
-      drawSheet(i, margin, margin + 15, layoutW, layoutH, true);
+      drawSheet(i, margin, top, layoutW, layoutH, true);
     }
   }
 
