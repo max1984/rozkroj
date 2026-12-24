@@ -5,7 +5,7 @@ import { formatDisplay } from './units';
 import { totalBandingLengthMm, mapEdgeBandingForRotation } from './edgeBanding';
 import { pieceDimsLabel } from './pieceLabels';
 import { labelColorOn } from './colors';
-import { fitPdfLabel, lineHeightMm, placePdfLabel, type FittedLabel } from './pdfLabel';
+import { fitPdfLabel, lineHeightMm, overlaps, placePdfLabel, type FittedLabel } from './pdfLabel';
 
 /** Every piece of text the PDF prints, so the export follows the app's language. */
 export interface PdfLabels {
@@ -231,7 +231,23 @@ export async function generatePdf(
       x: Math.min(offsetX + cut.x1 * scale, offsetX + sw - CUT_NUMBER.w - 1) + 0.5,
       y: Math.min(offsetY + cut.y1 * scale, offsetY + sh - CUT_NUMBER.h - 1) + 0.5,
       ...CUT_NUMBER,
+      vertical: cut.x1 === cut.x2,
     }));
+    // Parallel cuts closer together than a number box (e.g. several thin offcuts in a row) would
+    // otherwise get numbers stacked on top of each other. Nudge each one along its cut, away from
+    // numbers already placed, instead of letting it hide a neighbour.
+    for (let i = 1; i < cutNumbers.length; i++) {
+      const n = cutNumbers[i];
+      const step = (n.vertical ? n.w : n.h) + 0.5;
+      const max = (n.vertical ? offsetX + sw : offsetY + sh) - (n.vertical ? n.w : n.h);
+      const earlier = cutNumbers.slice(0, i);
+      for (let tries = 0; tries < 20 && earlier.some(o => overlaps(o, n)); tries++) {
+        const next = n.vertical ? n.x + step : n.y + step;
+        if (next > max) break;
+        if (n.vertical) n.x = next;
+        else n.y = next;
+      }
+    }
 
     // Pieces
     for (const pp of sheet.placedPieces) {

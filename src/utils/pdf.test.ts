@@ -240,6 +240,7 @@ describe('generatePdf — guillotine cut sequence', () => {
     textCalls = [];
     lineCalls = 0;
     dashCalls = [];
+    rectBoxes = [];
   });
 
   const sheetWithCuts = {
@@ -261,6 +262,29 @@ describe('generatePdf — guillotine cut sequence', () => {
     await generatePdf({ ...emptyLayout(), sheets: [sheetWithCuts] }, project(), true, 'Projekt');
     expect(textCalls.some(t => t.startsWith('Blue dashed lines'))).toBe(false);
     expect(dashCalls).toEqual([]);
+  });
+
+  it('spreads out numbers of parallel cuts narrower apart than a number box, instead of stacking them', async () => {
+    const narrowOffcuts = {
+      sheetIndex: 0, materialId: 'm1', width: 2440, height: 1220, placedPieces: [],
+      freeRects: [], usableArea: 2440 * 1220, wastedArea: 0, wastePercent: 0,
+      cuts: [
+        { x1: 0, y1: 0, x2: 0, y2: 600 },
+        { x1: 2, y1: 0, x2: 2, y2: 600 },
+        { x1: 4, y1: 0, x2: 4, y2: 600 },
+      ],
+    };
+    await generatePdf({ ...emptyLayout(), sheets: [narrowOffcuts] }, project(), false, 'Projekt');
+    const numberBoxes = rectBoxes.filter(b => b.h === 3);
+    expect(numberBoxes).toHaveLength(3);
+    for (let i = 0; i < numberBoxes.length; i++) {
+      for (let j = i + 1; j < numberBoxes.length; j++) {
+        const a = numberBoxes[i];
+        const b = numberBoxes[j];
+        const overlap = a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+        expect(overlap, `boxes ${i} and ${j} overlap`).toBe(false);
+      }
+    }
   });
 });
 
