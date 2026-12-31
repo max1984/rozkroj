@@ -8,7 +8,7 @@ import { useTranslation } from '../../hooks/useTranslation';
 import { mapEdgeBandingForRotation } from '../../utils/edgeBanding';
 import { gridIntervalMm } from '../../utils/canvasGrid';
 import { labelColorOn } from '../../utils/colors';
-import { effectiveGrain, fitMonoFontSize, pieceDimsLabel } from '../../utils/pieceLabels';
+import { effectiveGrain, fitMonoFontSize, MIN_FONT_SIZE, monoTextFits, pieceDimsLabel } from '../../utils/pieceLabels';
 import { isHover } from '../../utils/pointer';
 
 interface Props {
@@ -233,10 +233,22 @@ const PlacedPieceShape = memo(function PlacedPieceShape({
   const dims = pieceDimsLabel(pp.width, pp.height, unit);
   const fontSize = fitMonoFontSize(name, w - 6, Math.min(11, w / 5, h / 2));
   // Too narrow for a horizontal label (e.g. an edge strip): run the name bottom-to-top along
-  // the long side instead, the way the PDF export already rotates it to fit.
-  const horizontal = w > 30 && h > 16;
-  const vertical = !horizontal && h > 30 && w > 16;
-  const fontSizeVertical = fitMonoFontSize(name, h - 6, Math.min(11, h / 5, w / 2));
+  // the long side instead, the way the PDF export already rotates it to fit. Which orientation
+  // wins is decided by which gives the bigger (more legible) font for the SAME text (the name),
+  // not just by a fixed width cutoff — a piece just past the horizontal cutoff can still be too
+  // narrow to read well, and would otherwise lose out to a slightly narrower piece that takes
+  // the roomier vertical branch instead.
+  const canHorizontal = w > 30 && h > 16;
+  const canVertical = h > 30 && w > 10;
+  const fontSizeHName = canHorizontal ? fitMonoFontSize(name, w - 6, Math.min(11, w / 5, h / 2)) : 0;
+  const fontSizeVName = canVertical ? fitMonoFontSize(name, h - 6, Math.min(11, w * 0.7, h / 5)) : 0;
+  const horizontal = canHorizontal && (!canVertical || fontSizeHName >= fontSizeVName);
+  const vertical = !horizontal && canVertical;
+  // Vertical labels add the size too (the PDF export does), but only when it fits alongside the
+  // name without forcing an ellipsis — an ellipsis cutting into "40 × 1000" would misread as a
+  // shorter, wrong size.
+  const verticalText = monoTextFits(`${name}  ${dims}`, MIN_FONT_SIZE, h - 6) ? `${name}  ${dims}` : name;
+  const fontSizeVertical = fitMonoFontSize(verticalText, h - 6, Math.min(11, w * 0.7, h / 5));
   const grain = effectiveGrain(def.grain, pp.rotated);
   const textColor = labelColorOn(def.color, sheetColor, highlight ? 1 : 0xcc / 0xff);
 
@@ -278,7 +290,7 @@ const PlacedPieceShape = memo(function PlacedPieceShape({
           x={x + w / 2 - fontSizeVertical / 2}
           y={y + h - 3}
           width={h - 6}
-          text={name}
+          text={verticalText}
           fontSize={fontSizeVertical}
           fontFamily="IBM Plex Mono, monospace"
           fill={textColor}

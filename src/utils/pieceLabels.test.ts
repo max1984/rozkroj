@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { effectiveGrain, fitMonoFontSize, pieceDimsLabel } from './pieceLabels';
+import { effectiveGrain, fitMonoFontSize, monoTextFits, pieceDimsLabel } from './pieceLabels';
 
 describe('pieceDimsLabel', () => {
   it('shows plain millimetres without repeating the unit', () => {
@@ -41,5 +41,15 @@ describe('fitMonoFontSize', () => {
   it('stops at a readable size, but never above the preferred one', () => {
     expect(fitMonoFontSize('a very long piece name', 40, 11)).toBe(7);
     expect(fitMonoFontSize('a very long piece name', 40, 5)).toBe(5);
+  });
+});
+
+describe('monoTextFits', () => {
+  it('fits a short label into plenty of room', () => {
+    expect(monoTextFits('p1 40 × 1000', 7, 280)).toBe(true);
+  });
+
+  it('does not fit a long label into a short run', () => {
+    expect(monoTextFits('a very long piece name', 7, 40)).toBe(false);
   });
 });

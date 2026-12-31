@@ -245,20 +245,26 @@ describe('SheetCanvas', () => {
     expect(screen.getByText('720 × 400')).toBeTruthy();
   });
 
-  it('labels a narrow, tall piece with a rotated name instead of leaving it blank', () => {
+  it('labels a narrow, tall piece with a rotated name and size instead of leaving it blank', () => {
     const p1 = piece('p1', '#4e79a7');
     useStore.setState({ pieces: [p1] });
     const base = sheetWith([p1]);
-    // 2440x1220 sheet fit to a 700x500 box scales by ~0.286 — a 70x1000mm strip
-    // renders about 20px wide and 286px tall: too narrow for the normal
+    // 2440x1220 sheet fit to a 700x500 box scales by ~0.286 — a 40x1000mm strip
+    // renders about 11px wide and 286px tall: too narrow for the normal
     // horizontal label (needs > 30px), but plenty tall for a rotated one.
     const sheet: SheetLayout = {
       ...base,
-      placedPieces: [{ ...base.placedPieces[0], width: 70, height: 1000 }],
+      placedPieces: [{ ...base.placedPieces[0], width: 40, height: 1000 }],
     };
     render(<SheetCanvas sheet={sheet} sheetWidth={sheet.width} sheetHeight={sheet.height} />);
-    const label = screen.getByText('p1');
-    expect(label.textContent).toBe('p1');
+
+    // The mock strips `text` out of the forwarded props (it's rendered as DOM text instead),
+    // so the label's content is checked through the DOM and its rotation through shapeProps.
+    expect(screen.getByText('p1 40 × 1000')).toBeTruthy();
+    const vertical = (shapeProps as { type: string; rotation?: number }[]).find(
+      s => s.type === 'Text' && s.rotation === -90
+    );
+    expect(vertical).toBeTruthy();
   });
 
   it('leaves a piece too small in both directions without any label', () => {
