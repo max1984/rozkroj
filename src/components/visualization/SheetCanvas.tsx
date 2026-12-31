@@ -23,6 +23,8 @@ interface Props {
 
 const CANVAS_MAX_W = 700;
 const CANVAS_MAX_H = 500;
+/** Strip below the sheet reserved for the ruler, so its ticks never sit on top of a piece. */
+const RULER_H = 20;
 
 const PALETTE = {
   light: { sheetBg: '#ffffff', grid: '#e3e8e9', waste: 'rgba(179,38,30,0.07)', wasteStroke: 'rgba(179,38,30,0.28)', ruler: '#546567', highlight: '#c44813', banding: '#c44813', cut: '#2563eb' },
@@ -63,19 +65,21 @@ export function SheetCanvas({ sheet, sheetWidth, sheetHeight, zoom = 1, showCuts
   const scale = Math.min(maxW / sheetWidth, CANVAS_MAX_H / sheetHeight) * zoom;
   const canvasW = Math.round(sheetWidth * scale);
   const canvasH = Math.round(sheetHeight * scale);
+  const stageH = canvasH + RULER_H;
 
   const pieceMap = new Map(pieces.map(p => [p.id, p]));
   const gridStep = gridIntervalMm(sheetWidth, unit);
 
   return (
     <div ref={wrapRef} className="overflow-auto">
-      <Stage width={canvasW} height={canvasH} className="border border-line rounded-lg">
+      <Stage width={canvasW} height={stageH} className="border border-line rounded-lg">
         <Layer>
-          {/* Sheet background — also doubles as the "click empty space to deselect" target,
-              since pieces never cover the whole sheet and there is otherwise no way to clear
-              a selection made by clicking a piece except clicking that same piece again. */}
+          {/* Sheet + ruler strip background — also doubles as the "click empty space to
+              deselect" target, since pieces never cover the whole sheet and there is
+              otherwise no way to clear a selection made by clicking a piece except
+              clicking that same piece again. */}
           <Rect
-            x={0} y={0} width={canvasW} height={canvasH} fill={c.sheetBg}
+            x={0} y={0} width={canvasW} height={stageH} fill={c.sheetBg}
             preventDefault={false}
             onPointerClick={() => setSelectedPieceId(null)}
           />
@@ -228,6 +232,11 @@ const PlacedPieceShape = memo(function PlacedPieceShape({
   const name = pp.rotated ? `↻ ${def.name}` : def.name;
   const dims = pieceDimsLabel(pp.width, pp.height, unit);
   const fontSize = fitMonoFontSize(name, w - 6, Math.min(11, w / 5, h / 2));
+  // Too narrow for a horizontal label (e.g. an edge strip): run the name bottom-to-top along
+  // the long side instead, the way the PDF export already rotates it to fit.
+  const horizontal = w > 30 && h > 16;
+  const vertical = !horizontal && h > 30 && w > 16;
+  const fontSizeVertical = fitMonoFontSize(name, h - 6, Math.min(11, h / 5, w / 2));
   const grain = effectiveGrain(def.grain, pp.rotated);
   const textColor = labelColorOn(def.color, sheetColor, highlight ? 1 : 0xcc / 0xff);
 
@@ -250,7 +259,7 @@ const PlacedPieceShape = memo(function PlacedPieceShape({
         preventDefault={false}
       />
       {grain !== 'none' && <GrainLines grain={grain} x={x} y={y} w={w} h={h} />}
-      {w > 30 && h > 16 && (
+      {horizontal && (
         <Text
           x={x + 3}
           y={twoLines ? y + h / 2 - fontSize - 1 : y + h / 2 - 6}
@@ -262,6 +271,21 @@ const PlacedPieceShape = memo(function PlacedPieceShape({
           wrap="none"
           ellipsis
           listening={false}
+        />
+      )}
+      {vertical && (
+        <Text
+          x={x + w / 2 - fontSizeVertical / 2}
+          y={y + h - 3}
+          width={h - 6}
+          text={name}
+          fontSize={fontSizeVertical}
+          fontFamily="IBM Plex Mono, monospace"
+          fill={textColor}
+          wrap="none"
+          ellipsis
+          listening={false}
+          rotation={-90}
         />
       )}
       {twoLines && (
@@ -318,14 +342,14 @@ function RulerBottom({ sheetWidth, canvasH, scale, color, unit }: { unit: 'mm' |
       {ticks.map((mm, i) => (
         <Group key={mm}>
           <Line
-            points={[mm * scale, canvasH - 14, mm * scale, canvasH]}
+            points={[mm * scale, canvasH + 2, mm * scale, canvasH + 9]}
             stroke={color}
             strokeWidth={1}
             listening={false}
           />
           {i % labelEvery === 0 && <Text
             x={mm * scale - 15}
-            y={canvasH - 12}
+            y={canvasH + 9}
             width={30}
             text={unit === 'inch' ? `${Math.round(mm / 25.4)}"` : `${mm}`}
             fontFamily="IBM Plex Mono, monospace"
